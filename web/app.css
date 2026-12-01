@@ -176,3 +176,8 @@ pre { background: #f6f8fa; border: 1px solid var(--bord); padding: 10px; overflo
   .colonnes { grid-template-columns: 1fr; }
   .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* avis de l'agent juge (mode workflows avec --ia) */
+.juge { margin-top: 12px; padding-top: 10px; border-top: 1px dashed #c3d0da; }
+.juge ul { margin: 6px 0 0 18px; padding: 0; }
+.juge li { margin: 2px 0; }

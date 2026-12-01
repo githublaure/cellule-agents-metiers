@@ -335,7 +335,16 @@ function rendreNote(n) {
       ${c.limitations && c.limitations.length ? `<ul>${c.limitations.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : ""}
       ${c.draft_request ? `<div class="brouillon"><b>Brouillon de demande · aucun message n’est envoyé</b><br>${esc(c.draft_request)}</div>` : ""}`;
   }
+  corps += (n.jugements || []).map(rendreJugement).join("");
   return `<div class="note-carte ${n.mode === "PI" ? "pi" : "regles"}"><div class="entete-note">${tete}</div>${corps}</div>`;
+}
+
+function rendreJugement(j) {
+  const oui = j.reponses.filter((r) => r.reponse === "oui").length;
+  return `<div class="juge"><div class="entete-note">${puce(j.passe ? "p-ok" : "p-attention", `Juge · ${oui}/${j.reponses.length} · ${j.passe ? "note retenue" : "à réécrire"}`)}
+    <span>tour ${esc(j.tour)} · ${esc((j.meta && j.meta.model) || "modèle non disponible")} · ${esc(heure(j.created_at))}</span></div>
+    <ul>${j.reponses.map((r) => `<li>${r.reponse === "oui" ? "✓" : "✗"} <b>${esc(r.critere)}</b> · ${esc(r.raison)}</li>`).join("")}</ul>
+    <p class="note-bas">Avis d’un autre agent : il ne change ni la note, ni le statut, ni les montants.</p></div>`;
 }
 
 function rendreRevue(d, courante, ancienne) {

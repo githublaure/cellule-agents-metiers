@@ -2,12 +2,13 @@
 // Les règles de l'app Python (cellule_cli.py) calculent statuts et montants : c'est la référence.
 // Avec --ia, un agent du rôle « analyse » rédige une note pour chaque écart, dans une session du host
 // harness, et l'app la valide avant de l'enregistrer : une note qui cite un mauvais chiffre est rejetée.
-// Une note rejetée est réécrite une fois avec les erreurs relevées par l'app : 2 tours au plus.
+// Puis un autre agent, du rôle « juge », note la note avec une grille fixe de 5 critères. Sous 4 sur 5,
+// ou si l'app a rejeté la note, l'agent d'analyse la réécrit une fois avec les remarques : 2 tours au plus.
 // Chaque écart attend une décision humaine (input) et DOS-F005 attend ses pièces : le run se met en pause,
 // puis `workflows resume <run-id> --answer <texte>` le reprend là où il s'est arrêté.
 // La page http://127.0.0.1:8765 (python3 app.py) lit la même base et montre tout en direct.
 export const meta = {
-	description: "Contrôle les factures de la cellule : règles, note d'agent relue par l'app avec --ia, décisions humaines, reprise de F005.",
+	description: "Contrôle les factures de la cellule : règles, note d'agent jugée et relue avec --ia, décisions humaines, reprise de F005.",
 	args: {
 		ia: { type: "boolean" },
 		auteur: { type: "string", default: "Contrôleur" },
@@ -28,6 +29,15 @@ const NOTE = {
 	},
 }
 
+// Grille du juge : mêmes critères que GRILLE_JUGE dans cellule/agents.py
+const critere = { type: "object", additionalProperties: false, required: ["reponse", "raison"],
+	properties: { reponse: { type: "string", enum: ["oui", "non"] }, raison: { type: "string", maxLength: 300 } } }
+const AVIS = {
+	type: "object",
+	additionalProperties: false,
+	required: ["preuves", "clarte", "action", "prudence", "concision"],
+	properties: { preuves: critere, clarte: critere, action: critere, prudence: critere, concision: critere },
+}
 const TOURS = 2
 
 const cellule = async (...mots) => JSON.parse(await sh(["python3", "cellule_cli.py", ...mots]))
@@ -49,7 +59,7 @@ phase("02 à 04 Référentiel, rapprochement, cohérence")
 const controle = await cellule("controler")
 for (const d of controle.dossiers) log(`${d.case_id} · ${d.libelle}`)
 
-phase(args.ia ? "05 Analyse des écarts · agent puis app" : "05 Analyse des écarts · règles")
+phase(args.ia ? "05 Analyse des écarts · agent, app, juge" : "05 Analyse des écarts · règles")
 const aExaminer = controle.dossiers.filter((d) => d.a_examiner)
 const notes = []
 for (const d of aExaminer) {
@@ -64,14 +74,24 @@ for (const d of aExaminer) {
 	for (let tour = 1; tour <= TOURS; tour++) {
 		const note = await agent(consigne, { as: "analyse", schema: NOTE, settle: true })
 		const issue = await cellule("note-ia", d.case_id, JSON.stringify(note), "--tour", String(tour))
+		let remarques = issue.errors
 		if (issue.status === "OK") {
-			bilan = `tour ${tour} · note validée par l'app`
+			const juge = await cellule("prompt-juge", d.case_id, String(issue.note_pk))
+			const avis = await agent(juge.prompt, { as: "juge", schema: AVIS, settle: true })
+			const j = await cellule("jugement", String(issue.note_pk), JSON.stringify(avis), "--tour", String(tour))
+			if (!j.ok) {
+				bilan = `tour ${tour} · note validée par l'app · ${j.message}`
+				log(`${d.case_id} · ${bilan}`)
+				break
+			}
+			bilan = `tour ${tour} · juge ${j.score_texte}${j.passe ? " · note retenue" : ""}`
 			log(`${d.case_id} · ${bilan}`)
-			break
+			if (j.passe) break
+			remarques = j.remarques
+		} else {
+			bilan = `tour ${tour} · note rejetée par l'app : ${issue.errors[0]}`
+			log(`${d.case_id} · ${bilan}`)
 		}
-		bilan = `tour ${tour} · note rejetée par l'app : ${issue.errors[0]}`
-		log(`${d.case_id} · ${bilan}`)
-		const remarques = issue.errors
 		consigne =
 			`${prompt}\n\nTa note précédente :\n${JSON.stringify(note, null, 2)}\n\n` +
 			`À corriger :\n- ${remarques.join("\n- ")}\n\nRéécris la note en tenant compte de ces remarques.`

@@ -31,6 +31,16 @@ FONCTIONS = [
     {"id": F_TRACABILITE, "num": "07", "nom": "Traçabilité et pilotage", "mission": "Conserve versions, événements et compteurs.", "execution": "Code"},
 ]
 
+# Grille fixe de l'agent juge (mode workflows avec --ia) : une réponse oui ou non par critère.
+# Les chiffres ne sont pas jugés ici : l'app les a déjà vérifiés avant le juge.
+GRILLE_JUGE = [
+    {"id": "preuves", "critere": "Preuves", "question": "La note s’appuie sur des preuves présentes dans les données et adaptées à l’écart ?"},
+    {"id": "clarte", "critere": "Clarté", "question": "Un contrôleur non technique comprend l’écart en une lecture ?"},
+    {"id": "action", "critere": "Action", "question": "La prochaine action est concrète et dit à qui s’adresser ?"},
+    {"id": "prudence", "critere": "Prudence", "question": "La note évite de conclure à une erreur, à une fraude ou à un paiement ?"},
+    {"id": "concision", "critere": "Concision", "question": "La note va à l’essentiel, sans répétition ni remplissage ?"},
+]
+SEUIL_JUGE = 0.8  # 4 critères sur 5
 
 NOMS_FONCTIONS = {f["id"]: f["nom"] for f in FONCTIONS} | {F_ORCHESTRATEUR: ORCHESTRATEUR["nom"]}
 

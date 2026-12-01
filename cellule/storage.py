@@ -92,6 +92,17 @@ CREATE TABLE IF NOT EXISTS notes (
   created_at TEXT NOT NULL,
   finished_at TEXT
 );
+CREATE TABLE IF NOT EXISTS jugements (
+  jugement_pk INTEGER PRIMARY KEY AUTOINCREMENT,
+  note_pk INTEGER NOT NULL REFERENCES notes(note_pk),
+  case_id TEXT NOT NULL REFERENCES cases(case_id),
+  tour INTEGER NOT NULL,
+  score REAL NOT NULL,                -- part des critères à « oui », de 0 à 1
+  passe INTEGER NOT NULL,             -- 1 si score >= seuil
+  reponses_json TEXT NOT NULL,
+  meta_json TEXT,
+  created_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS events (
   event_pk INTEGER PRIMARY KEY AUTOINCREMENT,
   at TEXT NOT NULL,
@@ -111,7 +122,7 @@ CREATE INDEX IF NOT EXISTS events_case ON events(case_id);
 CREATE INDEX IF NOT EXISTS events_function ON events(function_id, event_pk);
 """
 
-TABLES = ["events", "notes", "reviews", "analyses", "associations", "cases", "sources", "imports", "meta"]
+TABLES = ["events", "jugements", "notes", "reviews", "analyses", "associations", "cases", "sources", "imports", "meta"]
 
 
 def maintenant() -> str:

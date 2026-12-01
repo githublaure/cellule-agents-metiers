@@ -13,7 +13,7 @@ import json
 from pathlib import Path
 
 from . import rules
-from .agents import FONCTIONS, MENTION_REGLES, NOMS_FONCTIONS, ORCHESTRATEUR, expliquer_par_regles
+from .agents import FONCTIONS, GRILLE_JUGE, MENTION_REGLES, NOMS_FONCTIONS, ORCHESTRATEUR, SEUIL_JUGE, expliquer_par_regles
 from .money import format_eur, to_minor
 from .storage import Store, dumps, loads, maintenant
 from .validation import valider_note, valider_resultat
@@ -428,6 +428,40 @@ class Cellule:
                       case_id=n["case_id"], analysis_id=n["analysis_id"], mode="PI", actor="pi", duration_ms=meta.get("duration_ms"))
         return {"note_id": f"N{note_pk}", "status": statut}
 
+    def enregistrer_jugement(self, note_pk, avis, tour=1, modele="") -> dict:
+        """Avis de l'agent juge sur une note validée : une réponse oui ou non par critère de GRILLE_JUGE.
+
+        Le score est la part des critères à « oui ». Il n'agit ni sur le statut, ni sur les montants,
+        ni sur la note : il aide la personne qui décide et déclenche au plus une réécriture dans le run.
+        """
+        n = self.db.un("SELECT * FROM notes WHERE note_pk = ?", note_pk)
+        if not n or n["mode"] != "PI" or n["status"] != "OK":
+            raise ActionRefusee("Seule une note d’agent validée par l’app peut être jugée.")
+        if not isinstance(avis, dict):
+            raise ActionRefusee("Avis du juge illisible.")
+        if set(avis) == {"error"}:
+            raise ActionRefusee(f"Le juge n’a pas répondu : {avis['error']}")
+        reponses = []
+        for q in GRILLE_JUGE:
+            r = avis.get(q["id"])
+            if not isinstance(r, dict) or r.get("reponse") not in ("oui", "non") or not isinstance(r.get("raison", ""), str):
+                raise ActionRefusee(f"Avis du juge incomplet : critère « {q['critere']} ».")
+            reponses.append({"id": q["id"], "critere": q["critere"], "reponse": r["reponse"], "raison": r.get("raison", "")[:300]})
+        oui = sum(r["reponse"] == "oui" for r in reponses)
+        score = round(oui / len(reponses), 2)
+        passe = score >= SEUIL_JUGE
+        a_revoir = [r["critere"] for r in reponses if r["reponse"] == "non"]
+        with self.db.transaction():
+            cur = self.db.exec("INSERT INTO jugements(note_pk, case_id, tour, score, passe, reponses_json, meta_json, created_at) VALUES (?,?,?,?,?,?,?,?)",
+                               note_pk, n["case_id"], int(tour), score, int(passe), dumps(reponses), dumps({"model": modele or "modèle du rôle juge"}),
+                               maintenant())
+            detail = f"Juge : {oui}/{len(reponses)} critères au tour {tour}" + (f" · à revoir : {', '.join(a_revoir)}" if a_revoir else "") + \
+                     ". Le résultat calculé reste inchangé."
+            self._evt(rules.F_ANALYSE, "Note jugée", "OK" if passe else "ATTENTION", detail, case_id=n["case_id"],
+                      analysis_id=n["analysis_id"], mode="PI", actor="juge")
+        return {"jugement_id": f"J{cur.lastrowid}", "score": score, "oui": oui, "sur": len(reponses), "passe": passe,
+                "remarques": [f"{r['critere']} : {r['raison']}" for r in reponses if r["reponse"] == "non"]}
+
     def nettoyer_appels_pi_orphelins(self):
         """Au démarrage : un appel resté EN_COURS vient d'un arrêt du serveur, il est marqué en erreur."""
         with self.db.transaction():
@@ -492,7 +526,10 @@ class Cellule:
         reviews = [dict(r) | {"review_id": f"R{r['review_pk']}"} for r in self.db.tous("SELECT * FROM reviews WHERE case_id = ? ORDER BY review_pk", case_id)]
         notes = [{"note_id": f"N{n['note_pk']}", "analysis_id": n["analysis_id"], "mode": n["mode"], "status": n["status"],
                   "note": loads(n["content_json"]), "errors": loads(n["errors_json"]) or [], "meta": loads(n["meta_json"]) or {},
-                  "created_at": n["created_at"], "finished_at": n["finished_at"]}
+                  "created_at": n["created_at"], "finished_at": n["finished_at"],
+                  "jugements": [{"jugement_id": f"J{j['jugement_pk']}", "tour": j["tour"], "score": j["score"], "passe": bool(j["passe"]),
+                                 "reponses": loads(j["reponses_json"]), "meta": loads(j["meta_json"]) or {}, "created_at": j["created_at"]}
+                                for j in self.db.tous("SELECT * FROM jugements WHERE note_pk = ? ORDER BY jugement_pk", n["note_pk"])]}
                  for n in self.db.tous("SELECT * FROM notes WHERE case_id = ? ORDER BY note_pk", case_id)]
         assocs = [dict(a) | {"goods_receipt_document_ids": loads(a["goods_receipt_ids_json"])}
                   for a in self.db.tous("SELECT * FROM associations WHERE invoice_document_id = ?", c["invoice_document_id"])]

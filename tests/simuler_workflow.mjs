@@ -1,7 +1,8 @@
 // Exécute .workflows/scripts/controle-factures.js hors de workflows, pour les tests :
 // sh et ok lancent vraiment les commandes, agent et input sont simulés.
 // Pas de durabilité ni de host harness ici : seul workflows sur un vrai poste le fait.
-//   ARGS='{"ia":true}' AGENT=valide|faux REPONSES='["demander", …]' node tests/simuler_workflow.mjs <script>
+//   ARGS='{"ia":true}' AGENT=valide|faux JUGE=content|exigeant REPONSES='["demander", …]' node tests/simuler_workflow.mjs <script>
+// JUGE=exigeant : le premier avis sur chaque dossier donne 3/5, le second 5/5.
 import { execFileSync } from "node:child_process"
 import { readFileSync } from "node:fs"
 
@@ -9,7 +10,9 @@ const script = process.argv[2]
 const args = { auteur: "Contrôleur", ...JSON.parse(process.env.ARGS || "{}") }
 const reponses = JSON.parse(process.env.REPONSES || "[]")
 const modeAgent = process.env.AGENT || "valide"
-const appels = { analyse: 0, input: 0 }
+const modeJuge = process.env.JUGE || "content"
+const appels = { analyse: 0, juge: 0, input: 0 }
+const avisParDossier = new Map()
 
 const corps = readFileSync(script, "utf8").replace(/^export const meta/m, "const meta")
 
@@ -27,10 +30,25 @@ const ok = async (cmd) => {
 		return false
 	}
 }
+const juger = (prompt) => {
+	const dossier = /"dossier": "([^"]+)"/.exec(prompt)[1]
+	const deja = avisParDossier.get(dossier) || 0
+	avisParDossier.set(dossier, deja + 1)
+	const non = modeJuge === "exigeant" && deja === 0 ? ["clarte", "concision"] : []
+	const avis = {}
+	for (const id of ["preuves", "clarte", "action", "prudence", "concision"]) {
+		avis[id] = non.includes(id) ? { reponse: "non", raison: `Le critère ${id} est à revoir.` } : { reponse: "oui", raison: "Conforme." }
+	}
+	return avis
+}
 const agent = async (prompt, options) => {
-	if (options?.as !== "analyse" || !options?.schema) throw new Error("agent appelé sans rôle connu ou sans schéma")
+	if (!["analyse", "juge"].includes(options?.as) || !options?.schema) throw new Error("agent appelé sans rôle connu ou sans schéma")
 	if (/evaluation|expected_status|resultats-attendus/.test(prompt)) throw new Error("le prompt contient les résultats attendus")
 	appels[options.as]++
+	if (options.as === "juge") {
+		if (!prompt.includes("Note à juger :")) throw new Error("le juge n'a pas reçu la note")
+		return juger(prompt)
+	}
 	const repere = "Données du dossier :"
 	const fin = prompt.indexOf("\n\nTa note précédente :")
 	const donnees = JSON.parse(prompt.slice(prompt.indexOf(repere) + repere.length, fin === -1 ? undefined : fin))
