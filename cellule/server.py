@@ -10,8 +10,11 @@ from __future__ import annotations
 import json
 import mimetypes
 import re
+import secrets
 import threading
+import time
 import traceback
+from http.cookies import CookieError, SimpleCookie
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -27,10 +30,14 @@ FICHIERS_WEB = {"/": "index.html", "/index.html": "index.html", "/app.css": "app
 MODES = {"DETERMINISTE", "PI"}
 
 
+REFUS_PUBLIC = "Mode Pi désactivé dans la version en ligne : les explications viennent des règles."
+
+
 class Application:
-    def __init__(self, db_path, data_dir):
+    def __init__(self, db_path, data_dir, public=False):
         self.db_path = Path(db_path)
         self.data_dir = Path(data_dir)
+        self.public = bool(public)
         self._verrou_pi = threading.Lock()
         with self.cellule() as c:
             c.nettoyer_appels_pi_orphelins()
@@ -44,7 +51,8 @@ class Application:
 
     def etat_pi(self, c) -> dict:
         return {
-            "mode": c.db.lire_meta("mode", "DETERMINISTE"),
+            "public": self.public,
+            "mode": "DETERMINISTE" if self.public else c.db.lire_meta("mode", "DETERMINISTE"),
             "config": self.config_pi(c),
             "detection": c.db.lire_meta("pi_detection"),
             "dernier_appel": c.dernier_appel_pi(),
@@ -52,6 +60,8 @@ class Application:
         }
 
     def lancer_pi(self, case_id) -> dict:
+        if self.public:
+            raise ActionRefusee(REFUS_PUBLIC)
         if not self._verrou_pi.acquire(blocking=False):
             raise ActionRefusee("Un appel Pi est déjà en cours : une demande à la fois.")
         try:
@@ -79,6 +89,65 @@ class Application:
         return {"status": "EN_COURS", "note_pk": prep["note_pk"]}
 
 
+class Sessions:
+    """Version en ligne : une base de démonstration par visiteur, repérée par un cookie.
+
+    Chaque visiteur a sa propre démo et ne voit pas les clics des autres.
+    Les démos inactives depuis `duree` secondes sont effacées. Mode Pi toujours désactivé.
+    """
+
+    COOKIE = "cellule_sid"
+
+    def __init__(self, dossier, data_dir, max_sessions=200, duree=4 * 3600, secure=True):
+        self.dossier = Path(dossier)
+        self.dossier.mkdir(parents=True, exist_ok=True)
+        self.data_dir = Path(data_dir)
+        self.max_sessions = max_sessions
+        self.duree = duree
+        self.secure = secure
+        self._apps = {}
+        self._verrou = threading.Lock()
+
+    def _lire_sid(self, entete):
+        if not entete:
+            return None
+        try:
+            morsel = SimpleCookie(entete).get(self.COOKIE)
+        except CookieError:
+            return None
+        sid = morsel.value if morsel else None
+        return sid if sid and re.fullmatch(r"[0-9a-f]{32}", sid) else None
+
+    def _effacer(self, sid):
+        self._apps.pop(sid, None)
+        for suffixe in ("", "-wal", "-shm"):
+            try:
+                (self.dossier / f"{sid}.sqlite{suffixe}").unlink()
+            except FileNotFoundError:
+                pass
+
+    def obtenir(self, entete_cookie):
+        """Renvoie (application du visiteur, sid à poser en cookie ou None)."""
+        sid = self._lire_sid(entete_cookie)
+        nouveau = None
+        with self._verrou:
+            limite = time.time() - self.duree
+            for vieux in [k for k, (_, t) in self._apps.items() if t < limite]:
+                self._effacer(vieux)
+            if sid not in self._apps:
+                if sid is None:
+                    sid = nouveau = secrets.token_hex(16)
+                while len(self._apps) >= self.max_sessions:
+                    self._effacer(min(self._apps, key=lambda k: self._apps[k][1]))
+                self._apps[sid] = [Application(self.dossier / f"{sid}.sqlite", self.data_dir, public=True), 0]
+            self._apps[sid][1] = time.time()
+            return self._apps[sid][0], nouveau
+
+    def entete_cookie(self, sid):
+        attributs = f"{self.COOKIE}={sid}; Path=/; HttpOnly; SameSite=Lax; Max-Age={self.duree}"
+        return attributs + ("; Secure" if self.secure else "")
+
+
 class _Ouverte:
     def __init__(self, c):
         self.c = c
@@ -91,9 +160,26 @@ class _Ouverte:
         return False
 
 
-def creer_serveur(app, hote="127.0.0.1", port=8765) -> ThreadingHTTPServer:
+def creer_serveur(source, hote="127.0.0.1", port=8765) -> ThreadingHTTPServer:
+    """`source` : une Application (poste local) ou des Sessions (version en ligne, une démo par visiteur)."""
+
     class Handler(BaseHTTPRequestHandler):
         server_version = "CelluleAgentsMetiers/0.1"
+        _cookie = None
+
+        def _app(self):
+            if isinstance(source, Sessions):
+                app, nouveau = source.obtenir(self.headers.get("Cookie"))
+                self._cookie = source.entete_cookie(nouveau) if nouveau else None
+                return app
+            return source
+
+        def _entetes_communs(self):
+            if self._cookie:
+                self.send_header("Set-Cookie", self._cookie)
+            if isinstance(source, Sessions):
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.send_header("Referrer-Policy", "no-referrer")
 
         def log_message(self, fmt, *args):  # journal console sobre
             if not self.path.startswith("/api/etat"):
@@ -103,6 +189,7 @@ def creer_serveur(app, hote="127.0.0.1", port=8765) -> ThreadingHTTPServer:
         def _json(self, code, data, nom_fichier=None):
             corps = json.dumps(data, ensure_ascii=False, indent=1 if nom_fichier else None).encode("utf-8")
             self.send_response(code)
+            self._entetes_communs()
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Cache-Control", "no-store")
             if nom_fichier:
@@ -119,6 +206,7 @@ def creer_serveur(app, hote="127.0.0.1", port=8765) -> ThreadingHTTPServer:
                 return self._json(404, {"ok": False, "message": "Introuvable"})
             corps = chemin.read_bytes()
             self.send_response(200)
+            self._entetes_communs()
             type_ = mimetypes.guess_type(nom)[0] or "application/octet-stream"
             self.send_header("Content-Type", type_ + ("; charset=utf-8" if type_.startswith("text/") or nom.endswith(".js") else ""))
             self.send_header("Cache-Control", "no-store")
@@ -154,6 +242,7 @@ def creer_serveur(app, hote="127.0.0.1", port=8765) -> ThreadingHTTPServer:
         def do_GET(self):
             url = urlparse(self.path)
             chemin, qs = url.path, parse_qs(url.query)
+            app = self._app()
             if chemin in FICHIERS_WEB:
                 return self._fichier(FICHIERS_WEB[chemin])
             if chemin == "/api/etat":
@@ -192,6 +281,7 @@ def creer_serveur(app, hote="127.0.0.1", port=8765) -> ThreadingHTTPServer:
         # ── POST ──
         def do_POST(self):
             chemin = unquote(urlparse(self.path).path)
+            app = self._app()
             try:
                 corps = self._corps()
             except ActionRefusee as exc:
@@ -226,6 +316,8 @@ def creer_serveur(app, hote="127.0.0.1", port=8765) -> ThreadingHTTPServer:
                 if mode == "PI":
                     return self._executer(lambda: {"pi": app.lancer_pi(case_id)})
                 return avec(lambda c: {"note": c.expliquer_par_regles(case_id)})
+            if app.public and (chemin.startswith("/api/pi/") or (chemin == "/api/mode" and (corps.get("mode") or "").upper() == "PI")):
+                return self._json(403, {"ok": False, "message": REFUS_PUBLIC})
             if chemin == "/api/mode":
                 mode = (corps.get("mode") or "").upper()
                 if mode not in MODES:

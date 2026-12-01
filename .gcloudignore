@@ -1,0 +1,9 @@
+.git
+.gitignore
+var/
+tests/
+evaluation/
+docs/captures/
+__pycache__/
+*.pyc
+.venv/

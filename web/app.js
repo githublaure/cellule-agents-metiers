@@ -115,6 +115,11 @@ function textePi() {
 
 function rendreMode() {
   const mode = S.pi.mode;
+  if (S.pi.public) {
+    $("#mode").innerHTML = `<div class="etat-pi">Version en ligne · explications produites par des règles · mode Pi désactivé · votre démo n’est visible que par vous</div>`;
+    $("#pi-panneau").hidden = true;
+    return;
+  }
   $("#mode").innerHTML = `
     <div class="segment" role="group" aria-label="Mode d’exécution">
       <button type="button" data-mode="DETERMINISTE" class="${mode === "DETERMINISTE" ? "actif" : ""}">Mode démonstration déterministe</button>
