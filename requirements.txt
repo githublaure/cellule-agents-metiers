@@ -1,0 +1,2 @@
+# Aucune dépendance d’exécution : bibliothèque standard Python 3.9 ou plus.
+# Pour le test navigateur facultatif (tests/e2e_navigateur.py), voir requirements-dev.txt.
