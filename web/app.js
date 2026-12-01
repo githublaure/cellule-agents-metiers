@@ -322,7 +322,7 @@ function rendreNote(n) {
     const cout = m.cost === "non disponible" || m.cost === undefined ? "coût : non disponible" : `coût : ${m.cost}`;
     tete = `${puce(n.status === "OK" ? "p-humain" : n.status === "REJETEE" ? "p-attention" : "p-erreur",
       n.status === "OK" ? "Note Pi · aide à relire" : n.status === "REJETEE" ? "Note Pi rejetée" : "Appel Pi en échec")}
-      <span>${esc(m.model || "modèle non disponible")} · ${esc(m.duration_s ?? "?")} s · ${esc(m.launches ?? 0)} lancement(s)${m.internal_retries ? ` · ${m.internal_retries} relance(s) interne(s)` : ""} · ${esc(tokens)} · ${esc(cout)}</span>`;
+      <span>${m.mode === "WORKFLOWS" ? `run workflows · tour ${esc(m.tour ?? 1)} · ${esc(m.model || "modèle non disponible")}</span>` : `${esc(m.model || "modèle non disponible")} · ${esc(m.duration_s ?? "?")} s · ${esc(m.launches ?? 0)} lancement(s)${m.internal_retries ? ` · ${m.internal_retries} relance(s) interne(s)` : ""} · ${esc(tokens)} · ${esc(cout)}</span>`}`;
   }
   let corps = "";
   if (n.errors && n.errors.length && n.mode === "PI") corps += `<ul>${n.errors.map((e) => `<li>${esc(e)}</li>`).join("")}</ul>`;
