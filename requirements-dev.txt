@@ -1,0 +1,2 @@
+# Facultatif : test du parcours dans un vrai navigateur. Version réellement utilisée le 25/11/2026.
+playwright==1.63.0
