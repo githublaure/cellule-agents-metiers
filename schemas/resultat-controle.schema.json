@@ -1,0 +1,198 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Résultat déterministe de contrôle d’une facture",
+  "description": "Contrat proposé pour le prototype. La revue humaine et la note Pi sont stockées séparément.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "invoice_document_id",
+    "proposed_status",
+    "checks",
+    "anomalies",
+    "evidence",
+    "next_action",
+    "human_decision_required"
+  ],
+  "properties": {
+    "invoice_document_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "proposed_status": {
+      "enum": [
+        "RAPPROCHE_SANS_ECART_DETECTE",
+        "ECART_A_EXAMINER",
+        "DOUBLON_POTENTIEL_A_EXAMINER",
+        "A_COMPLETER"
+      ]
+    },
+    "checks": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "check_id",
+          "status",
+          "detail",
+          "evidence_refs"
+        ],
+        "properties": {
+          "check_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "enum": [
+              "PASS",
+              "FAIL",
+              "NOT_EVALUATED"
+            ]
+          },
+          "detail": {
+            "type": "string",
+            "minLength": 1
+          },
+          "evidence_refs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "uniqueItems": true
+          }
+        }
+      }
+    },
+    "anomalies": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "detail",
+          "evidence_refs"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 1
+          },
+          "detail": {
+            "type": "string",
+            "minLength": 1
+          },
+          "evidence_refs": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "evidence": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "evidence_id",
+          "source_id",
+          "field_path",
+          "observed_value"
+        ],
+        "properties": {
+          "evidence_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "field_path": {
+            "type": "string",
+            "description": "Chemin JSON Pointer relatif à la source indiquée."
+          },
+          "observed_value": {
+            "type": [
+              "string",
+              "number",
+              "boolean",
+              "null",
+              "array",
+              "object"
+            ]
+          }
+        }
+      }
+    },
+    "next_action": {
+      "type": "string",
+      "minLength": 1
+    },
+    "human_decision_required": {
+      "const": true
+    },
+    "calculated_amounts_ht_minor": {
+      "type": "object",
+      "description": "Montants calculés en centimes EUR HT. L’oracle historique exprime ses montants en euros : convertir explicitement.",
+      "additionalProperties": {
+        "type": "integer"
+      }
+    },
+    "calculated_quantities": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "number"
+      }
+    },
+    "currency": {
+      "const": "EUR"
+    },
+    "analysis_metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "case_id",
+        "analysis_id",
+        "analysis_version",
+        "rules_version",
+        "input_hash",
+        "created_at",
+        "control_mode"
+      ],
+      "properties": {
+        "case_id": {
+          "type": "string"
+        },
+        "analysis_id": {
+          "type": "string"
+        },
+        "analysis_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "rules_version": {
+          "type": "string"
+        },
+        "input_hash": {
+          "type": "string"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "control_mode": {
+          "const": "DETERMINISTIC_RULES",
+          "description": "Mode des contrôles. Les notes Pi et leur mode effectif restent dans un enregistrement distinct référencé par dossier et analyse."
+        }
+      }
+    }
+  }
+}

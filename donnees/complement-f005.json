@@ -1,0 +1,64 @@
+{
+  "dataset_id": "demo-achats-finance-20261125",
+  "schema_version": "1.0",
+  "scenario_id": "RESUME_F005",
+  "description": "Complément entièrement fictif pour reprendre F005 après confirmation humaine de la relation documentaire. Aucun événement réel ni procédure Oventi.",
+  "target_invoice_document_id": "F005",
+  "purchase_orders": [
+    {
+      "document_id": "PO-005",
+      "document_type": "purchase_order",
+      "supplier_id": "S05",
+      "currency": "EUR",
+      "lines": [
+        {
+          "line_id": "1",
+          "item_code": "ARTICLE-E",
+          "unit": "unite",
+          "quantity": 19,
+          "unit_price_ht": 50,
+          "line_amount_ht": 950
+        }
+      ],
+      "total_ht": 950
+    }
+  ],
+  "goods_receipts": [
+    {
+      "document_id": "REC-005",
+      "document_type": "goods_receipt",
+      "purchase_order_ref": "PO-005",
+      "receipt_date": "2026-11-19",
+      "lines": [
+        {
+          "line_id": "1",
+          "item_code": "ARTICLE-E",
+          "unit": "unite",
+          "received_quantity": 19
+        }
+      ]
+    }
+  ],
+  "proposed_association": {
+    "association_id": "association_f005",
+    "invoice_document_id": "F005",
+    "purchase_order_document_id": "PO-005",
+    "goods_receipt_document_ids": [
+      "REC-005"
+    ],
+    "status": "PROPOSED",
+    "requires_human_confirmation": true,
+    "confirmed_by": null,
+    "confirmed_at": null,
+    "reason": "Pièces fournies pour la démonstration. Le lien doit être confirmé par le présentateur dans le dossier."
+  },
+  "search_scope_extension": {
+    "purchase_order_document_ids": [
+      "PO-005"
+    ],
+    "goods_receipt_document_ids": [
+      "REC-005"
+    ]
+  },
+  "source_invoice_must_remain_unchanged": true
+}
