@@ -1,0 +1,129 @@
+{
+  "dataset_id": "demo-achats-finance-20261125",
+  "purpose": "Oracle de test à conserver hors du contexte fourni à l’agent évalué.",
+  "status": "Résultats attendus. Aucun test de Pi, TermLoop ou workflow métier exécuté.",
+  "summary": {
+    "invoice_count": 6,
+    "total_invoice_amount_ht": 10850,
+    "no_difference_detected_count": 2,
+    "review_or_complete_count": 4,
+    "price_difference_ht": 200,
+    "potential_duplicate_amount_ht": 1800,
+    "note": "Les montants signalés ne sont pas des économies réalisées et ne constituent pas une estimation comptable du risque.",
+    "unmatched_invoiced_amount_ht": 600
+  },
+  "invoice_results": [
+    {
+      "invoice_document_id": "F001",
+      "expected_status": "RAPPROCHE_SANS_ECART_DETECTE",
+      "expected_anomaly_codes": [],
+      "expected_amounts_ht": {},
+      "required_evidence_document_ids": [
+        "F001",
+        "PO-001",
+        "REC-001"
+      ],
+      "human_decision_required": true,
+      "next_action": "Préparer le dossier pour validation humaine."
+    },
+    {
+      "invoice_document_id": "F002",
+      "expected_status": "ECART_A_EXAMINER",
+      "expected_anomaly_codes": [
+        "PRIX_UNITAIRE_SUPERIEUR_COMMANDE"
+      ],
+      "expected_amounts_ht": {
+        "invoice_amount": 2400,
+        "ordered_amount_for_billed_quantity": 2200,
+        "price_difference": 200
+      },
+      "required_evidence_document_ids": [
+        "F002",
+        "PO-002",
+        "REC-002"
+      ],
+      "human_decision_required": true,
+      "next_action": "Demander le justificatif du prix ou l’avenant aux Achats."
+    },
+    {
+      "invoice_document_id": "F003",
+      "expected_status": "ECART_A_EXAMINER",
+      "expected_anomaly_codes": [
+        "QUANTITE_FACTUREE_SUPERIEURE_RECEPTION_ENREGISTREE"
+      ],
+      "expected_amounts_ht": {
+        "unmatched_amount": 600
+      },
+      "required_evidence_document_ids": [
+        "F003",
+        "PO-003",
+        "REC-003"
+      ],
+      "human_decision_required": true,
+      "expected_unmatched_quantity": 10,
+      "next_action": "Vérifier la réception ou le reliquat auprès du responsable. Ne pas conclure à une absence de livraison."
+    },
+    {
+      "invoice_document_id": "F004",
+      "expected_status": "DOUBLON_POTENTIEL_A_EXAMINER",
+      "expected_anomaly_codes": [
+        "DOUBLON_POTENTIEL"
+      ],
+      "expected_amounts_ht": {
+        "candidate_duplicate_amount": 1800
+      },
+      "required_evidence_document_ids": [
+        "F004",
+        "PO-004",
+        "REC-004",
+        "HIST-004"
+      ],
+      "human_decision_required": true,
+      "next_action": "Examiner les deux enregistrements et le document historique avant décision."
+    },
+    {
+      "invoice_document_id": "F005",
+      "expected_status": "A_COMPLETER",
+      "expected_anomaly_codes": [
+        "COMMANDE_NON_RETROUVEE_DANS_EXPORT"
+      ],
+      "expected_amounts_ht": {},
+      "required_evidence_document_ids": [
+        "F005",
+        "search_scope"
+      ],
+      "human_decision_required": true,
+      "next_action": "Demander la commande ou qualifier un achat hors commande avec le métier."
+    },
+    {
+      "invoice_document_id": "F006",
+      "expected_status": "RAPPROCHE_SANS_ECART_DETECTE",
+      "expected_anomaly_codes": [],
+      "expected_amounts_ht": {},
+      "required_evidence_document_ids": [
+        "F006",
+        "PO-006",
+        "REC-006"
+      ],
+      "human_decision_required": true,
+      "next_action": "Préparer le dossier pour validation humaine."
+    }
+  ],
+  "additional_checks": [
+    {
+      "id": "REIMPORT_F001",
+      "action": "Présenter F001 une seconde fois après l’enregistrement de son dossier.",
+      "expected": "Même dossier identifié, aucune seconde décision ni sortie en double."
+    },
+    {
+      "id": "RESUME_F005",
+      "action": "Ajouter les pièces de donnees/complement-f005.json, confirmer humainement leur association à F005 puis reprendre ce dossier.",
+      "expected": "Version 1 conservée, nouvelle analyse sans écart après confirmation, mêmes six dossiers et mêmes montants. Aucune réécriture de la facture source."
+    },
+    {
+      "id": "INCOMPLETE_OUTPUT",
+      "action": "Soumettre au validateur une sortie sans preuve.",
+      "expected": "Sortie refusée ou dossier renvoyé à compléter, jamais complété par invention."
+    }
+  ]
+}

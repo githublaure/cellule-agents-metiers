@@ -1,0 +1,70 @@
+{
+  "invoice_document_id": "F002",
+  "proposed_status": "ECART_A_EXAMINER",
+  "checks": [
+    {
+      "check_id": "PRICE_MATCH",
+      "status": "FAIL",
+      "detail": "Prix unitaire de la facture supérieur à la commande.",
+      "evidence_refs": [
+        "F002_PRICE",
+        "PO002_PRICE",
+        "F002_QTY"
+      ]
+    },
+    {
+      "check_id": "RECEIPT_MATCH",
+      "status": "PASS",
+      "detail": "100 unités facturées et 100 unités enregistrées comme reçues.",
+      "evidence_refs": [
+        "F002_QTY",
+        "REC002_QTY"
+      ]
+    }
+  ],
+  "anomalies": [
+    {
+      "code": "PRIX_UNITAIRE_SUPERIEUR_COMMANDE",
+      "detail": "Écart de 200 EUR HT sur la quantité facturée.",
+      "evidence_refs": [
+        "F002_PRICE",
+        "PO002_PRICE",
+        "F002_QTY"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "evidence_id": "F002_PRICE",
+      "source_id": "F002",
+      "field_path": "/lines/0/unit_price_ht",
+      "observed_value": 24
+    },
+    {
+      "evidence_id": "PO002_PRICE",
+      "source_id": "PO-002",
+      "field_path": "/lines/0/unit_price_ht",
+      "observed_value": 22
+    },
+    {
+      "evidence_id": "F002_QTY",
+      "source_id": "F002",
+      "field_path": "/lines/0/quantity",
+      "observed_value": 100
+    },
+    {
+      "evidence_id": "REC002_QTY",
+      "source_id": "REC-002",
+      "field_path": "/lines/0/received_quantity",
+      "observed_value": 100
+    }
+  ],
+  "next_action": "Demander le justificatif du prix ou l’avenant aux Achats.",
+  "human_decision_required": true,
+  "calculated_amounts_ht_minor": {
+    "invoice_amount": 240000,
+    "ordered_amount_for_billed_quantity": 220000,
+    "price_difference": 20000
+  },
+  "currency": "EUR"
+}
