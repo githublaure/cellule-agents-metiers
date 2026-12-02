@@ -174,6 +174,16 @@ class NotesParRegles(unittest.TestCase):
         note["explanation"] = "Écart de 250 € HT sur F002."
         self.assertTrue(any("montant" in e for e in valider_note(note, r)))
 
+    def test_enumeration_pas_lue_comme_un_montant(self):
+        # « F004, 1 800,00 € » : la virgule suivie d'une espace sépare deux éléments, elle n'est pas dans le nombre
+        r = controle("F002").result
+        note = expliquer_par_regles(r)
+        self.assertEqual(valider_note(dict(note, explanation="Pour F002, 2 400,00 € HT facturés contre 2 200,00 € HT."), r), [])
+        self.assertTrue(valider_note(dict(note, explanation="Pour F002, 2 500,00 € HT facturés."), r))
+        r3 = controle("F003").result
+        note3 = expliquer_par_regles(r3)
+        self.assertEqual(valider_note(dict(note3, explanation="DOS-F003 10 unités et 600,00 € HT à justifier."), r3), [])
+
     def test_note_autre_devise_ou_paiement_rejetee(self):
         r = controle("F002").result
         note = expliquer_par_regles(r)

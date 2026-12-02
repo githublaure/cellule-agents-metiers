@@ -166,8 +166,12 @@ def valider_resultat(result, sources: dict) -> list[str]:
 CHAMPS_NOTE_REQUIS = ["invoice_document_id", "explanation", "proposed_next_action", "evidence_refs", "limitations"]
 CHAMPS_NOTE = set(CHAMPS_NOTE_REQUIS) | {"draft_request"}
 
-_RE_MONTANT = re.compile(r"(\d(?:[\d\s  .,]*\d)?)\s*(?:€|EUR\b|euros?\b)", re.IGNORECASE)
-_RE_QUANTITE = re.compile(r"(\d(?:[\d\s  ]*\d)?)\s*(?:unités?\b|u\.)", re.IGNORECASE)
+# Un nombre commence après un caractère qui n'est ni un chiffre ni un séparateur. Les milliers sont groupés
+# par trois après une espace ou un point. Une virgule suivie d'une espace sépare deux éléments d'une
+# énumération (« F004, 1 800,00 € ») et ne fait jamais partie d'un nombre.
+_RE_MONTANT = re.compile(r"(?<![\d,.])(\d{1,3}(?:[\s  .]\d{3})+(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?)\s*(?:€|EUR\b|euros?\b)",
+                         re.IGNORECASE)
+_RE_QUANTITE = re.compile(r"(?<![\d,.])(\d{1,3}(?:[\s  ]\d{3})+|\d+)\s*(?:unités?\b|u\.)", re.IGNORECASE)
 _RE_AUTRE_DEVISE = re.compile(r"\$|£|¥|\b(?:USD|GBP|CHF|JPY|CAD|AUD|dollars?|livres sterling)\b", re.IGNORECASE)
 _RE_PAIEMENT = re.compile(
     r"\b(?:peu(?:t|vent)|doi(?:t|vent)|pourra(?:it)?)\s+être\s+(?:payée?s?|réglée?s?|mise?s? en paiement)\b"
