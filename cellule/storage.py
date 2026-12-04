@@ -116,7 +116,8 @@ CREATE TABLE IF NOT EXISTS events (
   detail TEXT,
   refs_json TEXT NOT NULL,
   mode TEXT NOT NULL,                 -- DETERMINISTE | PI | HUMAIN
-  duration_ms REAL
+  duration_ms REAL,
+  source TEXT NOT NULL DEFAULT ''     -- qui a lancé l'étape : « app <route> », « workflows <commande> », « terminal <commande> », vide avant cette colonne
 );
 CREATE INDEX IF NOT EXISTS events_case ON events(case_id);
 CREATE INDEX IF NOT EXISTS events_function ON events(function_id, event_pk);
@@ -146,6 +147,17 @@ class Store:
         self.cx.execute("PRAGMA foreign_keys = ON")
         self.cx.execute("PRAGMA journal_mode = WAL")
         self.cx.executescript(SCHEMA)
+        self._migrer()
+
+    def _migrer(self):
+        """Bases créées avant la colonne events.source : on l'ajoute, vide pour les anciens événements (origine inconnue)."""
+        colonnes = {r["name"] for r in self.cx.execute("PRAGMA table_info(events)")}
+        if "source" not in colonnes:
+            try:
+                self.cx.execute("ALTER TABLE events ADD COLUMN source TEXT NOT NULL DEFAULT ''")
+            except sqlite3.OperationalError as exc:      # ajoutée entre-temps par un autre processus
+                if "duplicate column" not in str(exc):
+                    raise
 
     def close(self):
         self.cx.close()

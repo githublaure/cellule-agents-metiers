@@ -43,8 +43,8 @@ class Application:
         with self.cellule() as c:
             c.nettoyer_appels_pi_orphelins()
 
-    def cellule(self):
-        return _Ouverte(Cellule(self.db_path, self.data_dir))
+    def cellule(self, source="app"):
+        return _Ouverte(Cellule(self.db_path, self.data_dir, source))
 
     # Configuration et état de Pi, conservés en base
     def config_pi(self, c) -> dict:
@@ -66,7 +66,7 @@ class Application:
         if not self._verrou_pi.acquire(blocking=False):
             raise ActionRefusee("Un appel Pi est déjà en cours : une demande à la fois.")
         try:
-            with self.cellule() as c:
+            with self.cellule("app pi") as c:
                 config = pi_cli.PiConfig.depuis(self.config_pi(c))
                 if not config.modele:
                     raise ActionRefusee("Mode Pi : choisissez d’abord un fournisseur et un modèle, puis « Vérifier Pi ».")
@@ -81,7 +81,7 @@ class Application:
             except Exception as exc:  # l'adaptateur ne doit pas lever, mais on ne laisse jamais un appel « en cours »
                 issue = {"status": "ERREUR", "note": None, "errors": [f"Erreur interne de l’adaptateur : {exc}"], "meta": {}}
             try:
-                with self.cellule() as c2:
+                with self.cellule("app pi") as c2:
                     c2.enregistrer_note_pi(prep["note_pk"], issue)
             finally:
                 self._verrou_pi.release()
@@ -299,7 +299,8 @@ def creer_serveur(source, hote="127.0.0.1", port=8765) -> ThreadingHTTPServer:
 
             def avec(fonction):
                 def f():
-                    with app.cellule() as c:
+                    # chaque événement garde la route qui l'a déclenché, par ex. « app lancer-controles »
+                    with app.cellule("app " + chemin.removeprefix("/api/")) as c:
                         return fonction(c)
                 return self._executer(f)
 

@@ -44,9 +44,10 @@ def _hash_fichier(texte: str) -> str:
 
 
 class Cellule:
-    def __init__(self, db_path, data_dir):
+    def __init__(self, db_path, data_dir, source="app"):
         self.db = Store(db_path)
         self.data_dir = Path(data_dir)
+        self.source = source            # inscrit dans chaque événement : page web, run workflows ou terminal
 
     def close(self):
         self.db.close()
@@ -55,9 +56,10 @@ class Cellule:
     def _evt(self, function_id, action, status, detail="", case_id=None, analysis_id=None, version=None,
              actor="code", mode="DETERMINISTE", refs=None, duration_ms=None):
         self.db.exec(
-            "INSERT INTO events(at, case_id, analysis_id, analysis_version, function_id, actor, action, status, detail, refs_json, mode, duration_ms)"
-            " VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
-            maintenant(), case_id, analysis_id, version, function_id, actor, action, status, detail, dumps(refs or []), mode, duration_ms,
+            "INSERT INTO events(at, case_id, analysis_id, analysis_version, function_id, actor, action, status, detail, refs_json, mode,"
+            " duration_ms, source) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            maintenant(), case_id, analysis_id, version, function_id, actor, action, status, detail, dumps(refs or []), mode,
+            duration_ms, self.source,
         )
 
     # ── Sources ───────────────────────────────────────────────────────────

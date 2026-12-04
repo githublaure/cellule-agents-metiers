@@ -258,6 +258,7 @@ def main(argv=None) -> int:
     p = argparse.ArgumentParser(description="Cellule d’agents métiers · commandes pour un run workflows")
     p.add_argument("--db", default=os.environ.get("CELLULE_DB", str(RACINE / "var" / "cellule-demo.sqlite")))
     p.add_argument("--data", default=str(RACINE / "donnees"))
+    p.add_argument("--source", default="terminal", help="inscrit dans les événements : workflows quand le script du run appelle la commande")
     sous = p.add_subparsers(dest="commande", required=True)
     for nom, (_, champs) in COMMANDES.items():
         sp = sous.add_parser(nom)
@@ -273,7 +274,7 @@ def main(argv=None) -> int:
             sortie = fonction(None, a)
         else:
             Path(a.db).parent.mkdir(parents=True, exist_ok=True)
-            c = Cellule(a.db, a.data)
+            c = Cellule(a.db, a.data, f"{a.source} {a.commande}")
             try:
                 sortie = fonction(c, a)
             finally:

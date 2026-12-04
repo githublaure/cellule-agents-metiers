@@ -38,6 +38,37 @@ cas("les bulles disent l’étape en quelques mots", () => {
 	assert.equal(b({ function_id: "analyse", actor: "pi", action: "Appel Pi lancé", status: "EN_COURS" }).style, "pi")
 })
 
+cas("on voit qui agit : code, Pi ou humain", () => {
+	assert.equal(B.agit(evt({ function_id: "analyse", actor: "pi", mode: "PI" })), "pi")
+	assert.equal(B.agit(evt({ function_id: "analyse", actor: "juge", mode: "PI" })), "pi")
+	assert.equal(B.agit(evt({ function_id: "validation", actor: "humain:Laure", mode: "HUMAIN" })), "humain")
+	assert.equal(B.agit(evt({ function_id: "rapprochement", mode: "DETERMINISTE" })), "code")
+	assert.equal(B.geste(evt({ function_id: "analyse", actor: "pi", mode: "PI", action: "Appel Pi lancé" })).bulle.agit, "pi")
+})
+
+cas("on voit qui pilote : run workflows, page web ou terminal", () => {
+	const p = (source) => B.pilote(evt({ source }))
+	assert.deepEqual(p("workflows controler"), { par: "workflows", etape: "sh", texte: "sh · python3 cellule_cli.py controler" })
+	assert.equal(p("workflows note-ia").etape, "agent")
+	assert.equal(p("workflows jugement").etape, "agent")
+	assert.equal(p("workflows decision").etape, "input")
+	assert.equal(p("workflows completer").etape, "input")
+	assert.deepEqual(p("terminal bilan"), { par: "terminal", etape: "commande", texte: "python3 cellule_cli.py bilan" })
+	assert.equal(p("app lancer-controles").texte, "bouton « Lancer les contrôles »")
+	assert.equal(p("app dossiers/DOS-F002/decision").texte, "bouton « Enregistrer la décision »")
+	assert.equal(p("app associations/ASSO-001/confirmer").texte, "bouton « Confirmer l’association »")
+	assert.equal(p("app pi").texte, "bouton « Expliquer cet écart » en mode « Pi réel »")
+	assert.equal(p("app").texte, "page web")
+	assert.equal(p("").par, "inconnu")          // événement écrit avant la colonne source
+	assert.equal(p(undefined).par, "inconnu")
+})
+
+cas("la légende explique DOS-F002", () => {
+	assert.equal(B.lireDossier("DOS-F002"), "dossier de la facture F002")
+	assert.equal(B.lireDossier("DOS-F001-2"), "dossier de la facture F001 (2e version reçue)")
+	assert.equal(B.lireDossier("autre"), null)
+})
+
 cas("le tableau blanc suit le résultat et la revue de chaque dossier", () => {
 	const t = (champs) => B.suiviTableau(evt({ case_id: "DOS-F005", ...champs }))
 	assert.deepEqual(t({ action: "Dossier créé" }), { dossier: "DOS-F005", statut: "a_traiter" })
@@ -81,6 +112,9 @@ if (chemin) {
 			const repli = e.action.length > 26 ? e.action.slice(0, 25) + "…" : e.action
 			assert.notEqual(g.bulle.texte, repli[0].toLowerCase() + repli.slice(1), `bulle par défaut pour « ${e.action} »`)
 			assert.ok(g.duree > 0)
+			assert.ok(["workflows", "app"].includes(g.pilote.par), `${e.action} : source « ${e.source} »`)
+			if (g.agit === "pi") assert.equal(g.pilote.etape, "agent", e.action)               // dans le run, Pi passe par une étape agent
+			if (g.agit === "humain" && g.pilote.par === "workflows") assert.equal(g.pilote.etape, "input", e.action)
 			fonctionsVues.add(g.qui)
 		}
 		assert.deepEqual([...fonctionsVues].sort(), [...B.ORDRE].sort())   // tout le monde travaille dans ce journal

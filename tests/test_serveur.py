@@ -77,11 +77,13 @@ class ParcoursHTTP(unittest.TestCase):
         self.post("/api/charger-jeu")
         evts = json.loads(self.get("/api/bureau?depuis=0")[2])["evenements"]
         self.assertEqual([e["action"] for e in evts], ["Dossier créé"] * 6 + ["Lot reçu"])
+        self.assertEqual({e["source"] for e in evts}, {"app charger-jeu"})       # le bouton qui a déclenché l'étape
         self.assertEqual([e["event_pk"] for e in evts], sorted(e["event_pk"] for e in evts))   # du plus ancien au plus récent
         self.post("/api/lancer-controles")
         suite = json.loads(self.get(f"/api/bureau?depuis={evts[-1]['event_pk']}")[2])["evenements"]
         self.assertEqual(suite[0]["action"], "Contrôles lancés")
         self.assertEqual(suite[-1]["action"], "Compteurs mis à jour")
+        self.assertEqual({e["source"] for e in suite}, {"app lancer-controles"})
         self.assertTrue(all(e["event_pk"] > evts[-1]["event_pk"] for e in suite))
         self.assertEqual(json.loads(self.get("/api/bureau?depuis=abc")[2])["evenements"][0]["event_pk"], evts[0]["event_pk"])
 

@@ -40,7 +40,8 @@ const AVIS = {
 }
 const TOURS = 2
 
-const cellule = async (...mots) => JSON.parse(await sh(["python3", "cellule_cli.py", ...mots]))
+// --source workflows : le journal et l'onglet « Le bureau » savent que l'étape vient de ce run
+const cellule = async (...mots) => JSON.parse(await sh(["python3", "cellule_cli.py", "--source", "workflows", ...mots]))
 
 title("Contrôle des factures fournisseurs")
 

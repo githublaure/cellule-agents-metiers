@@ -379,6 +379,13 @@ function rendreRevue(d, courante, ancienne) {
 }
 
 /* ── Journal ── */
+// « workflows note-ia » → pastille workflows + commande, « app lancer-controles » → page web + route
+function lancePar(source) {
+  const [par, route = ""] = String(source || "").split(" ");
+  const lib = { workflows: "workflows", app: "page web", terminal: "terminal" }[par];
+  return lib ? `<span class="pil pil-${par}" title="${esc(source)}">${lib}</span>` : `<small>non enregistré</small>`;
+}
+
 function rendreJournal() {
   const j = S.journal;
   if (!j) { $("#vue-journal").innerHTML = `<div class="vide">Chargement…</div>`; return; }
@@ -400,7 +407,8 @@ function rendreJournal() {
       <td>${esc(e.fonction)}</td><td>${esc(e.actor.replace("humain:", "humain · "))}</td><td>${esc(e.action)}</td>
       <td>${puce(CLASSE_EVT[e.status] || "p-neutre", LIB.evt[e.status] || e.status)}</td>
       <td class="detail-evt">${esc(e.detail)}${e.duration_ms !== null && e.duration_ms !== undefined ? ` <small>(${String(e.duration_ms).replace(".", ",")} ms)</small>` : ""}</td>
-      <td>${esc(LIB.mode[e.mode] || e.mode)}</td><td>${(e.refs || []).map((r) => `<span class="tag">${esc(r)}</span>`).join("")}</td></tr>`).join("") || `<tr><td colspan="10">Aucun événement.</td></tr>`}
+      <td>${esc(LIB.mode[e.mode] || e.mode)}<br>${lancePar(e.source)}</td>
+      <td>${(e.refs || []).map((r) => `<span class="tag">${esc(r)}</span>`).join("")}</td></tr>`).join("") || `<tr><td colspan="10">Aucun événement.</td></tr>`}
     </tbody></table>
     <details class="section"><summary>Vue technique · appels Pi (${j.appels_pi.length})</summary>
       ${j.appels_pi.length ? `<table><thead><tr><th>Date</th><th>Dossier</th><th>Statut</th><th>Version Pi</th><th>Modèle</th><th>Durée</th><th>Lancements</th><th>Relances internes</th><th>Jetons</th><th>Coût</th><th>Erreurs</th></tr></thead><tbody>

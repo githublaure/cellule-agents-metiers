@@ -3,6 +3,7 @@
 import copy
 import json
 import shutil
+import sqlite3
 import sys
 import tempfile
 import unittest
@@ -156,6 +157,25 @@ class RepriseF005(Base):
 
 
 class ReimportEtPersistance(Base):
+    def test_base_d_avant_la_colonne_source(self):
+        # une base créée par une version précédente : events sans colonne source
+        self.c.close()
+        ancienne = self.dir / "ancienne.sqlite"
+        cx = sqlite3.connect(ancienne)
+        cx.execute("CREATE TABLE events (event_pk INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, case_id TEXT, analysis_id TEXT,"
+                   " analysis_version INTEGER, function_id TEXT NOT NULL, actor TEXT NOT NULL, action TEXT NOT NULL, status TEXT NOT NULL,"
+                   " detail TEXT, refs_json TEXT NOT NULL, mode TEXT NOT NULL, duration_ms REAL)")
+        cx.execute("INSERT INTO events(at, function_id, actor, action, status, refs_json, mode) VALUES ('t', 'orchestrateur', 'code', 'Lot reçu', 'OK', '[]', 'DETERMINISTE')")
+        cx.commit(); cx.close()
+        self.c = Cellule(ancienne, self.data, "workflows charger")
+        self.c.charger_jeu()
+        evts = self.c.evenements_depuis(0)
+        self.assertEqual(evts[0]["source"], "")                                  # origine inconnue, pas inventée
+        self.assertEqual({e["source"] for e in evts[1:]}, {"workflows charger"})
+        self.c.close()
+        self.c = Cellule(ancienne, self.data)                                    # rouvrir ne refait pas la migration
+        self.assertEqual(self.c.evenements_depuis(0)[0]["source"], "")
+
     def test_reimport_f001_sans_doublon(self):
         self.lot_controle()
         self.c.enregistrer_decision("DOS-F001", "REVUE_SANS_ECART", "Laure", "")

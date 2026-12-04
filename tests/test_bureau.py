@@ -53,6 +53,7 @@ class LogiqueDuBureau(unittest.TestCase):
             c.expliquer_par_regles("DOS-F002")
             c.enregistrer_decision("DOS-F001", "REVUE_SANS_ECART", "Contrôleur")
             evenements = c.evenements_depuis(0)
+            sources = {e["source"].split(" ")[0] for e in evenements}
             def revue(case_id):
                 a = c._analyse_courante(case_id)
                 r = c.db.un("SELECT action FROM reviews WHERE analysis_id = ? ORDER BY review_pk DESC LIMIT 1", a["analysis_id"])
@@ -65,6 +66,7 @@ class LogiqueDuBureau(unittest.TestCase):
         finally:
             c.close()
         self.assertEqual(attendu["chaines"], 7)                       # 6 dossiers + la reprise de F005
+        self.assertEqual(sources, {"workflows", "app"})               # le run, puis les actions faites ici
         self.assertEqual(attendu["postits"]["DOS-F005"], {"statut": "sans_ecart", "revue": False})
         self.assertEqual(attendu["postits"]["DOS-F002"], {"statut": "a_examiner", "revue": "piece"})
         self.assertEqual(attendu["postits"]["DOS-F001"], {"statut": "sans_ecart", "revue": True})
