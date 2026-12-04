@@ -554,6 +554,12 @@ class Cellule:
             rows = self.db.tous("SELECT * FROM events ORDER BY event_pk DESC LIMIT ?", limite)
         return [dict(r) | {"refs": loads(r["refs_json"]), "fonction": NOMS_FONCTIONS.get(r["function_id"], r["function_id"])} for r in rows]
 
+    def evenements_depuis(self, depuis=0, limite=2000) -> list:
+        """Événements postérieurs à event_pk = depuis, du plus ancien au plus récent (onglet « Le bureau »)."""
+        rows = self.db.tous("SELECT * FROM events WHERE event_pk > ? ORDER BY event_pk DESC LIMIT ?", depuis, limite)
+        return [dict(r) | {"refs": loads(r["refs_json"]), "fonction": NOMS_FONCTIONS.get(r["function_id"], r["function_id"])}
+                for r in reversed(rows)]
+
     def etat_fonctions(self) -> list:
         sortie = []
         for f in [ORCHESTRATEUR] + FONCTIONS:

@@ -40,6 +40,8 @@ Le mode démonstration fonctionne **sans Pi, sans clé API et sans réseau**. La
 
 Les cartes de la **Vue cellule** affichent le dernier événement réellement enregistré par chaque fonction. Un clic sur une carte ouvre le **Journal** filtré sur cette fonction. Aucune animation ne simule un traitement.
 
+L’onglet **Le bureau** montre le même journal en pixel art : l’orchestratrice, les 7 fonctions, le juge et le contrôleur humain autour de 3 tables de 6 places. Chaque événement du journal devient un geste : le dossier passe de main en main dans l’ordre des étapes, une bulle dit ce qui s’est passé, le tableau blanc porte un post-it par dossier et l’orchestratrice présente le bilan du lot. L’animation suit les événements en direct, y compris pendant un run workflows lancé dans un terminal. **Rejouer le dernier lot** refait le parcours étape par étape (vitesse ×1, ×2 ou ×4, pause). Sans événement, le bureau attend : rien n’y est inventé.
+
 Des captures du parcours réel sont dans `docs/captures/`.
 
 ## 3. Mode Pi réel (facultatif)
@@ -98,6 +100,7 @@ python3 -m unittest discover -s tests -v
 | `tests/test_pi.py` | Adaptateur Pi avec une **fausse** commande `pi` : détection, isolement, notes valides, rejetées ou en erreur, délai, 2 lancements au plus |
 | `tests/test_serveur.py` | Le parcours de 5 minutes par l’API HTTP, plus le mode Pi avec la fausse commande |
 | `tests/test_run_workflows.py` | Mode workflows : commandes de `cellule_cli.py`, juge et score, script du run simulé avec et sans agent, juge exigeant (réécriture au tour 2), note fausse rejetée deux fois, `--ia` refusé à côté de `evaluation/` |
+| `tests/test_bureau.py` | Onglet « Le bureau » : chaque événement d’un vrai journal (run `--ia` simulé, réimport, revue) a son personnage et sa bulle, chaque dossier suit l’ordre 01 → 07, le tableau blanc finit dans l’état des dossiers de l’app (logique testée avec Node, `tests/test_bureau.mjs`) |
 | `tests/test_public.py` | Version en ligne : une démo par visiteur, mode Pi refusé, cookie invalide remplacé, démos expirées effacées |
 | `tests/e2e_navigateur.py` | Facultatif : le parcours cliqué dans Chrome avec Playwright, avec des captures |
 
@@ -114,6 +117,8 @@ python3 -m unittest discover -s tests -v
 | `cellule/adapters/pi_cli.py` | Adaptateur Pi, distinct et facultatif |
 | `cellule/server.py` | API JSON et fichiers de la page |
 | `web/` | La page : HTML, CSS et JavaScript, sans framework |
+| `web/bureau.js`, `web/bureau/` | L’onglet « Le bureau » : lecture du journal et dessin, images du bureau et des personnages |
+| `outils/bureau/` | Le dessin du bureau et la planche des personnages qui produisent `web/bureau/` (`python3 outils/bureau/dessin.py`, pas nécessaire pour lancer l’app) |
 | `donnees/` | Le jeu fictif et le complément F005 |
 | `schemas/` | Contrats de sortie |
 | `evaluation/` | Oracles : utilisés **uniquement** par les tests, jamais transmis à Pi |
@@ -132,7 +137,7 @@ python3 -m unittest discover -s tests -v
 |---|---|
 | Moteur de règles et contrat de résultat | Fait |
 | Persistance SQLite, événements, versions, revue, reprise F005, réimport, export | Fait |
-| Interface 3 vues (Vue cellule, Dossiers, Journal), style corporate | Fait |
+| Interface 4 vues (Vue cellule, Le bureau, Dossiers, Journal), style corporate | Fait |
 | Adaptateur Pi distinct, avec états et erreurs | Fait, sans appel réel |
 | Écart avec la passation | **Pas de Streamlit**, à la demande de la porteuse du projet : serveur Python standard et page web. Aucune installation nécessaire |
 
@@ -226,6 +231,7 @@ Les commandes de workflows lancent `sh` : il faut Linux, donc WSL.
 |---|---|---|
 | 1 | `cd ~/cellule-agents-metiers && python3 app.py --no-browser` | La page sur `http://127.0.0.1:8765`, ouverte dans le navigateur Windows |
 | 2 | `cd ~/cellule-agents-metiers && workflows controle-factures --auteur Laure` | Les étapes du run, puis une question par écart. Répondre dans le terminal |
+| navigateur | Onglet **Le bureau** pendant le run | Le dossier passe de fonction en fonction en direct, puis l’humain reçoit chaque dossier quand on répond dans le terminal |
 | 2 | Fermer le terminal pendant une question, puis `workflows list` et `workflows resume <run-id> --answer "reçues"` | Le run reprend là où il s’était arrêté |
 | 2 | `workflows show <run-id>` ou `workflows log <run-id>` | Les étapes et chaque appel du run |
 

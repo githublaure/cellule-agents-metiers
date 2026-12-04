@@ -1,0 +1,233 @@
+{
+ "echelle": 3,
+ "largeur": 1920,
+ "hauteur": 1080,
+ "fond": "fond.png",
+ "calques": [
+  {
+   "image": "table1-chaises-fond.png",
+   "x": 573,
+   "y": 279,
+   "z": 107
+  },
+  {
+   "image": "table1-table.png",
+   "x": 450,
+   "y": 324,
+   "z": 139
+  },
+  {
+   "image": "table1-chaises-devant.png",
+   "x": 573,
+   "y": 420,
+   "z": 159
+  },
+  {
+   "image": "table2-chaises-fond.png",
+   "x": 573,
+   "y": 501,
+   "z": 181
+  },
+  {
+   "image": "table2-table.png",
+   "x": 450,
+   "y": 546,
+   "z": 213
+  },
+  {
+   "image": "table2-chaises-devant.png",
+   "x": 573,
+   "y": 642,
+   "z": 233
+  },
+  {
+   "image": "table3-chaises-fond.png",
+   "x": 573,
+   "y": 723,
+   "z": 255
+  },
+  {
+   "image": "table3-table.png",
+   "x": 450,
+   "y": 768,
+   "z": 287
+  },
+  {
+   "image": "table3-chaises-devant.png",
+   "x": 573,
+   "y": 864,
+   "z": 307
+  },
+  {
+   "image": "bureau-orchestratrice.png",
+   "x": 1485,
+   "y": 546,
+   "z": 224
+  }
+ ],
+ "personnages": {
+  "orch": {
+   "image": "orch.png",
+   "l": 71,
+   "h": 124,
+   "nom": "Orchestratrice",
+   "place": [
+    545,
+    206
+   ],
+   "plaque": [
+    1635.0,
+    660
+   ]
+  },
+  "f01": {
+   "image": "f01.png",
+   "l": 58,
+   "h": 122,
+   "nom": "01 Lecture",
+   "place": [
+    200,
+    118
+   ],
+   "plaque": [
+    600,
+    406.5
+   ]
+  },
+  "f02": {
+   "image": "f02.png",
+   "l": 69,
+   "h": 123,
+   "nom": "02 Référentiel",
+   "place": [
+    300,
+    118
+   ],
+   "plaque": [
+    900,
+    406.5
+   ]
+  },
+  "f03": {
+   "image": "f03.png",
+   "l": 68,
+   "h": 122,
+   "nom": "03 Rapprochement",
+   "place": [
+    400,
+    118
+   ],
+   "plaque": [
+    1200,
+    406.5
+   ]
+  },
+  "f04": {
+   "image": "f04.png",
+   "l": 74,
+   "h": 124,
+   "nom": "04 Cohérence",
+   "place": [
+    200,
+    192
+   ],
+   "plaque": [
+    600,
+    628.5
+   ]
+  },
+  "f05": {
+   "image": "f05.png",
+   "l": 66,
+   "h": 122,
+   "nom": "05 Analyse",
+   "place": [
+    300,
+    192
+   ],
+   "plaque": [
+    900,
+    628.5
+   ]
+  },
+  "f06": {
+   "image": "f06.png",
+   "l": 60,
+   "h": 122,
+   "nom": "06 Validation",
+   "place": [
+    200,
+    266
+   ],
+   "plaque": [
+    600,
+    850.5
+   ]
+  },
+  "f07": {
+   "image": "f07.png",
+   "l": 76,
+   "h": 121,
+   "nom": "07 Traçabilité",
+   "place": [
+    300,
+    266
+   ],
+   "plaque": [
+    900,
+    850.5
+   ]
+  },
+  "juge": {
+   "image": "juge.png",
+   "l": 60,
+   "h": 122,
+   "nom": "Juge",
+   "place": [
+    400,
+    192
+   ],
+   "plaque": [
+    1200,
+    628.5
+   ]
+  },
+  "humain": {
+   "image": "humain.png",
+   "l": 58,
+   "h": 122,
+   "nom": "Contrôleur humain",
+   "place": [
+    400,
+    266
+   ],
+   "plaque": [
+    1200,
+    850.5
+   ]
+  }
+ },
+ "tableau": [
+  717,
+  90,
+  1203,
+  195
+ ],
+ "porte": [
+  200.0,
+  74
+ ],
+ "allees": [
+  124,
+  470
+ ],
+ "devant": 334,
+ "bilan": [
+  560,
+  304
+ ],
+ "sortie_bureau": [
+  476,
+  206
+ ]
+}

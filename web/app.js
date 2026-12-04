@@ -95,7 +95,8 @@ function rendre() {
   if (!S.etat) return;
   rendreMode(); rendreKpis();
   document.querySelectorAll(".onglets button").forEach((b) => b.classList.toggle("actif", b.dataset.vue === S.vue));
-  for (const v of ["cellule", "dossiers", "journal"]) $(`#vue-${v}`).hidden = v !== S.vue;
+  for (const v of ["cellule", "bureau", "dossiers", "journal"]) $(`#vue-${v}`).hidden = v !== S.vue;
+  if (S.vue === "bureau") Bureau.montrer($("#vue-bureau"), S.etat); else Bureau.cacher();
   if (S.vue === "cellule") rendreCellule();
   if (S.vue === "dossiers") rendreDossiers();
   if (S.vue === "journal") rendreJournal();

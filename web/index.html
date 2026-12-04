@@ -33,12 +33,14 @@
 
   <nav class="onglets" role="tablist">
     <button type="button" role="tab" data-vue="cellule" class="actif">Vue cellule</button>
+    <button type="button" role="tab" data-vue="bureau">Le bureau</button>
     <button type="button" role="tab" data-vue="dossiers">Dossiers</button>
     <button type="button" role="tab" data-vue="journal">Journal</button>
   </nav>
 
   <main>
     <section id="vue-cellule" class="vue"></section>
+    <section id="vue-bureau" class="vue" hidden></section>
     <section id="vue-dossiers" class="vue" hidden></section>
     <section id="vue-journal" class="vue" hidden></section>
   </main>
@@ -48,6 +50,7 @@
   </footer>
 
   <div id="toasts" class="toasts" aria-live="polite"></div>
+  <script src="/bureau.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>

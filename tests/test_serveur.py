@@ -59,6 +59,32 @@ class ParcoursHTTP(unittest.TestCase):
         with self.assertRaises(urllib.error.HTTPError):
             self.get("/../cellule/rules.py")
 
+    def test_bureau_images_et_evenements(self):
+        code, entetes, corps = self.get("/bureau.js")
+        self.assertEqual(code, 200)
+        self.assertIn("javascript", entetes["Content-Type"])
+        manifeste = json.loads(self.get("/bureau/bureau.json")[2])
+        images = [manifeste["fond"]] + [c["image"] for c in manifeste["calques"]] + [p["image"] for p in manifeste["personnages"].values()]
+        self.assertEqual(len(manifeste["personnages"]), 10)          # orchestratrice, 7 fonctions, juge, humain
+        for nom in images:
+            code, entetes, corps = self.get(f"/bureau/{nom}")
+            self.assertEqual((code, entetes["Content-Type"]), (200, "image/png"), nom)
+            self.assertTrue(corps.startswith(b"\x89PNG"), nom)
+        for chemin in ("/bureau/../app.py", "/bureau/x.py", "/bureau/%2e%2e/app.py"):
+            with self.assertRaises(urllib.error.HTTPError):
+                self.get(chemin)
+        self.assertEqual(json.loads(self.get("/api/bureau")[2])["evenements"], [])
+        self.post("/api/charger-jeu")
+        evts = json.loads(self.get("/api/bureau?depuis=0")[2])["evenements"]
+        self.assertEqual([e["action"] for e in evts], ["Dossier créé"] * 6 + ["Lot reçu"])
+        self.assertEqual([e["event_pk"] for e in evts], sorted(e["event_pk"] for e in evts))   # du plus ancien au plus récent
+        self.post("/api/lancer-controles")
+        suite = json.loads(self.get(f"/api/bureau?depuis={evts[-1]['event_pk']}")[2])["evenements"]
+        self.assertEqual(suite[0]["action"], "Contrôles lancés")
+        self.assertEqual(suite[-1]["action"], "Compteurs mis à jour")
+        self.assertTrue(all(e["event_pk"] > evts[-1]["event_pk"] for e in suite))
+        self.assertEqual(json.loads(self.get("/api/bureau?depuis=abc")[2])["evenements"][0]["event_pk"], evts[0]["event_pk"])
+
     def test_parcours_cinq_minutes(self):
         self.post("/api/lancer-controles", attendu=409)          # rien à contrôler avant le chargement
         self.post("/api/charger-jeu")

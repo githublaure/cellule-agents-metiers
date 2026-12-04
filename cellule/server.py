@@ -26,7 +26,8 @@ from .workflow import ActionRefusee, Cellule
 
 WEB = Path(__file__).resolve().parent.parent / "web"
 FICHIERS_WEB = {"/": "index.html", "/index.html": "index.html", "/app.css": "app.css", "/app.js": "app.js",
-                "/schema.png": "schema-corpo-achats-finance.png"}
+                "/bureau.js": "bureau.js", "/schema.png": "schema-corpo-achats-finance.png"}
+IMAGE_BUREAU = re.compile(r"/bureau/([a-z0-9\-]+\.(?:png|json))")
 MODES = {"DETERMINISTE", "PI"}
 
 
@@ -245,6 +246,9 @@ def creer_serveur(source, hote="127.0.0.1", port=8765) -> ThreadingHTTPServer:
             app = self._app()
             if chemin in FICHIERS_WEB:
                 return self._fichier(FICHIERS_WEB[chemin])
+            m = IMAGE_BUREAU.fullmatch(chemin)
+            if m:
+                return self._fichier("bureau/" + m.group(1))
             if chemin == "/api/etat":
                 def f():
                     with app.cellule() as c:
@@ -255,6 +259,12 @@ def creer_serveur(source, hote="127.0.0.1", port=8765) -> ThreadingHTTPServer:
                 def f():
                     with app.cellule() as c:
                         return {"dossier": c.dossier(m.group(1))}
+                return self._executer(f)
+            if chemin == "/api/bureau":
+                def f():
+                    depuis = (qs.get("depuis") or ["0"])[0]
+                    with app.cellule() as c:
+                        return {"evenements": c.evenements_depuis(int(depuis) if depuis.isdigit() else 0)}
                 return self._executer(f)
             if chemin == "/api/journal":
                 def f():
