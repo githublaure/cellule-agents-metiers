@@ -130,9 +130,11 @@
   function pilote(e) {
     const [par, route = ""] = String(e.source || "").split(" ");
     if (par === "workflows") {
-      if (route === "note-ia") return { par, etape: "agent", texte: "agent analyse · Pi rédige la note, puis cellule_cli.py note-ia" };
-      if (route === "jugement") return { par, etape: "agent", texte: "agent juge · Pi note la note, puis cellule_cli.py jugement" };
-      if (route === "decision" || route === "completer") return { par, etape: "input", texte: `input · réponse tapée au terminal, puis cellule_cli.py ${route}` };
+      if (route === "note-ia") return { par, etape: "agent", texte: "agent analyse · session harness où Pi rédige la note, puis cellule_cli.py note-ia" };
+      if (route === "jugement") return { par, etape: "agent", texte: "agent juge · session harness où Pi note la note, puis cellule_cli.py jugement" };
+      if (route === "decision" || route === "completer") {
+        return { par, etape: "input", texte: `input · run en pause dans harness jusqu’à la réponse, puis cellule_cli.py ${route}` };
+      }
       return { par, etape: "sh", texte: `sh · python3 cellule_cli.py ${route}` };
     }
     if (par === "terminal") return { par, etape: "commande", texte: `python3 cellule_cli.py ${route}` };
@@ -163,6 +165,7 @@
     if (e.action === "Appel Pi lancé") { g.pi = "debut"; g.duree = 1.5; }
     if (e.action === "Réponse Pi" || e.action === "Appel Pi interrompu") g.pi = "fin";
     if (e.action === "Base de démonstration remise à zéro") g.efface = true;
+    if (g.pilote.etape === "agent") g.duree = Math.max(g.duree, 1.7);   // le temps de voir workflows → harness → Pi
     if (!e.case_id && !g.bilan && e.action !== "Dossier créé") g.duree = 1.4;
     return g;
   }
@@ -433,6 +436,7 @@
   function dessiner() {
     ctx.drawImage(IMG[M.fond], 0, 0);
     dessinerTableau();
+    dessinerHarness();
     dessinerConsole();
     const elements = M.calques.map((c) => ({ z: c.z, c }));
     for (const nom of ORDRE) {
@@ -520,6 +524,35 @@
     return { x: c.x + 18, y: c.y, l: 72, h: 54 };
   }
 
+  /** Pendant un run workflows, l’armoire devient le host harness : il garde le run en vie et ouvre une session par agent Pi. */
+  function dessinerHarness() {
+    if (!etat.pilote || etat.pilote.par !== "workflows" || !M.harness) return;
+    const [x0, y0, x1, y1] = M.harness, etape = encours && encours.g.pilote.par === "workflows" ? encours.g.pilote.etape : "";
+    const bx0 = x0 - 6, by0 = y0 - 14, bx1 = x1 + 6, by1 = y1 + 6;
+    ctx.fillStyle = "#23272e"; ctx.strokeStyle = "#14171b"; ctx.lineWidth = 3;
+    ctx.fillRect(bx0, by0, bx1 - bx0, by1 - by0); ctx.strokeRect(bx0, by0, bx1 - bx0, by1 - by0);
+    // écran d’état en haut : run, Pi (session ouverte) ou pause (attend une réponse humaine)
+    const [mot, couleur] = etape === "agent" ? ["Pi", "#9d8cff"] : etape === "input" ? ["pause", "#f2c14e"] : ["run", "#3ddc84"];
+    ctx.fillStyle = "#0e1114"; ctx.fillRect(bx0 + 8, by0 + 8, bx1 - bx0 - 16, 30);
+    ctx.fillStyle = couleur; ctx.font = `bold 19px ui-monospace, "Cascadia Mono", Consolas, monospace`;
+    ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(mot, (bx0 + bx1) / 2, by0 + 24);
+    for (let i = 0; i < 4; i++) {
+      const uy = by0 + 48 + i * 34;
+      ctx.fillStyle = "#2f353d"; ctx.fillRect(bx0 + 8, uy, bx1 - bx0 - 16, 26);
+      ctx.fillStyle = "#4a515b";
+      for (let v = 0; v < 3; v++) ctx.fillRect(bx0 + 46, uy + 6 + v * 6, bx1 - bx0 - 62, 2);
+      for (let k = 0; k < 3; k++) {
+        const allume = reduit || Math.floor(horloge * 4 + i * 1.7 + k * 0.9) % 3 !== 0;
+        ctx.fillStyle = etape === "agent" && i === 1 ? "#9d8cff" : allume ? "#3ddc84" : "#1d4a30";
+        ctx.fillRect(bx0 + 14 + k * 10, uy + 10, 6, 6);
+      }
+    }
+    ctx.font = `bold 20px ${POLICE}`;
+    const texte = "host harness", l = ctx.measureText(texte).width, cx = Math.min((bx0 + bx1) / 2, 1845 - l / 2);
+    ctx.fillStyle = "#3b3f6b"; rrect(cx - l / 2 - 11, by1 + 10, l + 22, 30, 9); ctx.fill();
+    ctx.fillStyle = "#ffffff"; ctx.fillText(texte, cx, by1 + 26);
+  }
+
   function dessinerWorkflows() {
     const pil = etat.pilote;
     if (!pil || (pil.par !== "workflows" && pil.par !== "terminal")) return;
@@ -531,15 +564,31 @@
     // l’ordre part de l’écran vers la fonction qui agit
     if (!encours || encours.g.pilote.par !== pil.par || encours.g.qui === "orch") return;
     const dt = horloge - encours.debut;
-    if (dt > 1.1) return;
+    if (dt > 1.7) return;
     const cible = etat.persos[encours.g.qui], tc = taille(encours.g.qui);
-    const x0 = e.x + e.l / 2, y0 = e.y + 2, x1 = cible.x + 26, y1 = cible.y - tc.h + 12;
+    const x0 = e.x + e.l / 2, y0 = e.y + 2, xc = cible.x + 26, yc = cible.y - tc.h + 12;
+    // étape agent : workflows demande la session à harness, et c’est harness qui fait travailler Pi
+    const viaHarness = encours.g.pilote.etape === "agent" && pil.par === "workflows" && M.harness;
+    const x1 = viaHarness ? M.harness[0] - 8 : xc, y1 = viaHarness ? M.harness[1] + 60 : yc;
     ctx.save();
     ctx.globalAlpha = dt < 0.8 ? 1 : lisse((1.1 - dt) / 0.3);
     ctx.strokeStyle = couleur; ctx.lineWidth = 5; ctx.setLineDash([16, 12]); ctx.lineDashOffset = -horloge * 80;
     ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo((x0 + x1) / 2, Math.min(y0, y1) - 90, x1, y1); ctx.stroke();
     ctx.setLineDash([]);
     ctx.fillStyle = couleur; ctx.beginPath(); ctx.arc(x1, y1, 9, 0, Math.PI * 2); ctx.fill();
+    if (viaHarness && dt > 0.25) {
+      const dv = dt - 0.25, hx = M.harness[0] - 8, hy = M.harness[1] + 100;
+      ctx.globalAlpha = dv < 0.9 ? lisse(dv / 0.15) : lisse((1.4 - dv) / 0.3);
+      ctx.strokeStyle = "#9d8cff"; ctx.setLineDash([16, 12]);
+      ctx.beginPath(); ctx.moveTo(hx, hy); ctx.quadraticCurveTo((hx + xc) / 2, Math.min(hy, yc) - 120, xc, yc); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = "#9d8cff"; ctx.beginPath(); ctx.arc(xc, yc, 9, 0, Math.PI * 2); ctx.fill();
+      ctx.font = `bold 19px ${POLICE}`;
+      const mot = "session harness", l = ctx.measureText(mot).width, sx = hx - l / 2 - 30, sy = hy + 44;
+      ctx.fillStyle = "#5b4fc7"; rrect(sx - l / 2 - 12, sy - 15, l + 24, 30, 15); ctx.fill();
+      ctx.fillStyle = "#ffffff"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(mot, sx, sy + 1);
+      ctx.globalAlpha = dt < 0.8 ? 1 : lisse((1.1 - dt) / 0.3);
+    }
     if (encours.g.pilote.etape) {
       const mot2 = encours.g.pilote.etape;
       ctx.font = `bold 19px ${POLICE}`;
@@ -559,7 +608,7 @@
     ctx.save();
     ctx.fillStyle = "rgba(24,29,35,.88)"; rrect(x0, y0, x1 - x0, h, 14); ctx.fill();
     ctx.font = `600 16px ${POLICE}`; ctx.fillStyle = "#9aa6b2"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
-    ctx.fillText("QUI PILOTE CETTE ÉTAPE", x0 + 20, y0 + 22);
+    ctx.fillText(pil.par === "workflows" ? "QUI PILOTE CETTE ÉTAPE · le run workflows tourne dans le host harness" : "QUI PILOTE CETTE ÉTAPE", x0 + 20, y0 + 22);
     ctx.textAlign = "right"; ctx.fillText("QUI AGIT", x1 - 20, y0 + 22);
     const pastille = (x, y, couleur, mot, droite) => {
       ctx.font = `bold 21px ${POLICE}`;
@@ -740,7 +789,8 @@
               <span class="pil agit-pi">Pi</span> l’agent IA · halo violet, il rédige la note et le juge la note sur 5<br>
               <span class="pil agit-humain">humain</span> le contrôleur décide</p>
             <h4>Qui pilote</h4>
-            <p><span class="pil pil-workflows">workflows</span> le run lancé au terminal enchaîne les étapes · écran <code>&gt;_</code> allumé et trait vers la fonction · <b>sh</b> commande, <b>agent</b> Pi, <b>input</b> question à l’humain<br>
+            <p><span class="pil pil-workflows">workflows</span> le script du run enchaîne les étapes · écran <code>&gt;_</code> allumé et trait turquoise vers la fonction · <b>sh</b> commande, <b>agent</b> Pi, <b>input</b> question à l’humain<br>
+              <span class="pil pil-harness">harness</span> le host où tourne le run · il le garde en pause pendant une question et ouvre une session pour chaque agent Pi · armoire allumée et trait violet « session harness »<br>
               <span class="pil pil-app">page web</span> un bouton de l’app</p>
             <h4>Tableau blanc</h4>
             <p class="bureau-cle">un post-it par dossier<br>

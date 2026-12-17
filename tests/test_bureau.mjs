@@ -50,8 +50,10 @@ cas("on voit qui pilote : run workflows, page web ou terminal", () => {
 	const p = (source) => B.pilote(evt({ source }))
 	assert.deepEqual(p("workflows controler"), { par: "workflows", etape: "sh", texte: "sh · python3 cellule_cli.py controler" })
 	assert.equal(p("workflows note-ia").etape, "agent")
+	assert.match(p("workflows note-ia").texte, /session harness/)      // Pi travaille dans une session du host harness
 	assert.equal(p("workflows jugement").etape, "agent")
 	assert.equal(p("workflows decision").etape, "input")
+	assert.match(p("workflows decision").texte, /pause dans harness/)  // le run attend la réponse dans harness
 	assert.equal(p("workflows completer").etape, "input")
 	assert.deepEqual(p("terminal bilan"), { par: "terminal", etape: "commande", texte: "python3 cellule_cli.py bilan" })
 	assert.equal(p("app lancer-controles").texte, "bouton « Lancer les contrôles »")

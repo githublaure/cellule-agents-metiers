@@ -253,6 +253,7 @@ def main():
         "echelle": K, "largeur": W * K, "hauteur": H * K, "fond": "fond.png", "calques": manifeste_calques,
         "personnages": personnages,
         "tableau": [c * K for c in TABLEAU],
+        "harness": [590 * K, 92 * K, 614 * K, 146 * K],   # l'armoire devient le host harness pendant un run workflows
         "porte": [(PORTE[0] + PORTE[1]) / 2, 74],
         "allees": [124, 470],          # couloirs libres à gauche et à droite des tables
         "devant": 334,                 # rangée où l'équipe se réunit

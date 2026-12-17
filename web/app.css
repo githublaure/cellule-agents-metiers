@@ -214,7 +214,7 @@ pre { background: #f6f8fa; border: 1px solid var(--bord); padding: 10px; overflo
 .cle.sans { background: #2bb3b1; } .cle.examiner { background: #e9c46a; color: #5c3d00; } .cle.completer { background: #6c9bd2; }
 .cle.revue { background: #13304a; border-radius: 50%; } .cle.piece { background: #8a5a00; border-radius: 50%; }
 .pil { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700; color: #fff; vertical-align: 1px; white-space: nowrap; }
-.pil-workflows { background: #0f8a8a; } .pil-app { background: #2e5b87; } .pil-terminal, .pil-inconnu { background: #55606b; }
+.pil-workflows { background: #0f8a8a; } .pil-harness { background: #3b3f6b; } .pil-app { background: #2e5b87; } .pil-terminal, .pil-inconnu { background: #55606b; }
 .agit-code { background: #6b7480; } .agit-pi { background: #5b4fc7; } .agit-humain { background: #13304a; }
 .bureau-legende .bureau-qui, .bureau-legende .bureau-dos { font-size: 13.5px; color: var(--texte); margin: 0 0 5px; }
 .bureau-lire { background: #fff; border: 1px solid var(--bord); border-radius: var(--rayon); padding: 10px 14px; font-size: 12.5px; color: var(--doux); }
