@@ -130,6 +130,8 @@
   function pilote(e) {
     const [par, route = ""] = String(e.source || "").split(" ");
     if (par === "workflows") {
+      if (route === "local-note-ia" || route === "local-jugement")
+        return { par, etape: "agent", local: true, texte: route === "local-jugement" ? "Juge · Pi local supervisé" : "Analyse · Pi local supervisé" };
       if (route === "note-ia") return { par, etape: "agent", texte: "agent analyse · session harness où Pi rédige la note, puis cellule_cli.py note-ia" };
       if (route === "jugement") return { par, etape: "agent", texte: "agent juge · session harness où Pi note la note, puis cellule_cli.py jugement" };
       if (route === "decision" || route === "completer") {
@@ -568,7 +570,7 @@
     const cible = etat.persos[encours.g.qui], tc = taille(encours.g.qui);
     const x0 = e.x + e.l / 2, y0 = e.y + 2, xc = cible.x + 26, yc = cible.y - tc.h + 12;
     // étape agent : workflows demande la session à harness, et c’est harness qui fait travailler Pi
-    const viaHarness = encours.g.pilote.etape === "agent" && pil.par === "workflows" && M.harness;
+    const viaHarness = !pil.local && encours.g.pilote.etape === "agent" && pil.par === "workflows" && M.harness;
     const x1 = viaHarness ? M.harness[0] - 8 : xc, y1 = viaHarness ? M.harness[1] + 60 : yc;
     ctx.save();
     ctx.globalAlpha = dt < 0.8 ? 1 : lisse((1.1 - dt) / 0.3);
@@ -584,7 +586,7 @@
       ctx.setLineDash([]);
       ctx.fillStyle = "#9d8cff"; ctx.beginPath(); ctx.arc(xc, yc, 9, 0, Math.PI * 2); ctx.fill();
       ctx.font = `bold 19px ${POLICE}`;
-      const mot = "session harness", l = ctx.measureText(mot).width, sx = hx - l / 2 - 30, sy = hy + 44;
+      const mot = encours.g.pilote.local ? "Pi local" : "session harness", l = ctx.measureText(mot).width, sx = hx - l / 2 - 30, sy = hy + 44;
       ctx.fillStyle = "#5b4fc7"; rrect(sx - l / 2 - 12, sy - 15, l + 24, 30, 15); ctx.fill();
       ctx.fillStyle = "#ffffff"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(mot, sx, sy + 1);
       ctx.globalAlpha = dt < 0.8 ? 1 : lisse((1.1 - dt) / 0.3);
@@ -760,7 +762,7 @@
     racine.innerHTML = `
       <div class="bureau-barre">
         <button type="button" class="principal" data-bureau="rejouer">Rejouer le dernier lot</button>
-        <button type="button" data-bureau="pause">Pause</button>
+        <button type="button" data-bureau="pause">Pause animation</button>
         <div class="segment" role="group" aria-label="Vitesse">
           ${[1, 2, 4].map((v) => `<button type="button" data-vitesse="${v}" class="${v === 1 ? "actif" : ""}">×${v}</button>`).join("")}
         </div>
@@ -790,7 +792,7 @@
               <span class="pil agit-humain">humain</span> le contrôleur décide</p>
             <h4>Qui pilote</h4>
             <p><span class="pil pil-workflows">workflows</span> le script du run enchaîne les étapes · écran <code>&gt;_</code> allumé et trait turquoise vers la fonction · <b>sh</b> commande, <b>agent</b> Pi, <b>input</b> question à l’humain<br>
-              <span class="pil pil-harness">harness</span> le host où tourne le run · il le garde en pause pendant une question et ouvre une session pour chaque agent Pi · armoire allumée et trait violet « session harness »<br>
+              <span class="pil pil-harness">harness</span> le host du workflow · en pilotage local, le bureau lance Pi via un relais privé. Le trait violet rejoue une intervention enregistrée.<br>
               <span class="pil pil-app">page web</span> un bouton de l’app</p>
             <h4>Tableau blanc</h4>
             <p class="bureau-cle">un post-it par dossier<br>
@@ -812,7 +814,7 @@
     const enCours = mode === "relecture" ? `Relecture · ${relecture.fait} / ${relecture.total}` :
       file.length ? `En direct · ${file.length} étape${file.length > 1 ? "s" : ""} à jouer` : "En direct · à jour";
     racine.querySelector("#bureau-etat").textContent = pause ? `En pause · ${enCours.toLowerCase()}` : enCours;
-    racine.querySelector('[data-bureau="pause"]').textContent = pause ? "Reprendre" : "Pause";
+    racine.querySelector('[data-bureau="pause"]').textContent = pause ? "Reprendre l’animation" : "Pause animation";
     racine.querySelector('[data-bureau="rejouer"]').disabled = !historique.length;
     racine.querySelector('[data-bureau="reunion"]').textContent = etat.reunion ? "Terminer la réunion" : "Réunir l’équipe";
     racine.querySelectorAll("[data-vitesse]").forEach((b) => b.classList.toggle("actif", Number(b.dataset.vitesse) === vitesse));

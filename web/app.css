@@ -242,3 +242,18 @@ pre { background: #f6f8fa; border: 1px solid var(--bord); padding: 10px; overflo
   .bureau-etapes { flex-direction: row; flex-wrap: wrap; }
 }
 @media (prefers-reduced-motion: reduce) { .bureau-etapes li.actif { outline-style: dashed; } }
+
+
+.pilotage { margin: 0 0 14px; padding: 14px 18px; border: 1px solid var(--bord); border-left: 4px solid var(--turquoise); border-radius: 8px; background: white; }
+.pilotage .ligne { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; }
+.pilotage b { color:var(--marine); font-size:16px; }
+.pilotage strong { padding:3px 10px; font-size:13px; border-radius:12px; background:var(--bleu-fond); color:var(--bleu); }
+.pilotage[data-actif=true] strong { background:var(--turquoise-clair); color:#086159; }
+.pilotage output { font-weight:600; }
+.pilotage .mesures { margin:10px 0 14px; color:#385369; font-size:13px; font-variant-numeric:tabular-nums; }
+.pilotage .mesures span { border-right:1px solid var(--bord); padding-right:12px; }
+.pilotage button[data-pilote=urgence] { background:#a11d1d; color:white; border-color:#a11d1d; font-weight:600; }
+.pilotage button.turquoise { background:#086a65; }
+.pilotage details { margin-top:10px; font-size:13px; color:var(--doux); }
+.pilotage summary { cursor:pointer; }
+.pilotage pre { white-space:pre-wrap; overflow-wrap:anywhere; background:var(--fond); padding:10px; }

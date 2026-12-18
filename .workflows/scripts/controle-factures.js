@@ -11,6 +11,7 @@ export const meta = {
 	description: "Contrôle les factures de la cellule : règles, note d'agent jugée et relue avec --ia, décisions humaines, reprise de F005.",
 	args: {
 		ia: { type: "boolean" },
+		pilotage: { type: "string" },
 		auteur: { type: "string", default: "Contrôleur" },
 	},
 }
@@ -41,11 +42,18 @@ const AVIS = {
 const TOURS = 2
 
 // --source workflows : le journal et l'onglet « Le bureau » savent que l'étape vient de ce run
-const cellule = async (...mots) => JSON.parse(await sh(["python3", "cellule_cli.py", "--source", "workflows", ...mots]))
+// En mode bureau, chaque opération requiert un canal vivant. Aucune reprise autonome.
+const avecIA = args.ia || Boolean(args.pilotage)
+const cellule = async (...mots) => JSON.parse(await sh(args.pilotage
+    ? ["python3", "-m", "cellule.relais", args.pilotage, ...mots]
+    : ["python3", "cellule_cli.py", "--source", "workflows", ...mots]))
+const consulter = async (id, texte, options) => args.pilotage
+    ? cellule("agent", options.as, id, texte, JSON.stringify(options.schema))
+    : agent(texte, options)
 
 title("Contrôle des factures fournisseurs")
 
-if (args.ia && (await ok("test -d evaluation"))) {
+if (avecIA && (await ok("test -d evaluation"))) {
 	throw new Error(
 		"evaluation/ (les résultats attendus) est dans ce dossier et l'agent a des outils : il pourrait le lire. " +
 			"Lance le run --ia depuis une copie sans evaluation/ : python3 cellule_cli.py copie-demo ../cellule-demo",
@@ -60,11 +68,11 @@ phase("02 à 04 Référentiel, rapprochement, cohérence")
 const controle = await cellule("controler")
 for (const d of controle.dossiers) log(`${d.case_id} · ${d.libelle}`)
 
-phase(args.ia ? "05 Analyse des écarts · agent, app, juge" : "05 Analyse des écarts · règles")
+phase(avecIA ? "05 Analyse des écarts · agent, app, juge" : "05 Analyse des écarts · règles")
 const aExaminer = controle.dossiers.filter((d) => d.a_examiner)
 const notes = []
 for (const d of aExaminer) {
-	if (!args.ia) {
+	if (!avecIA) {
 		await cellule("expliquer", d.case_id)
 		log(`${d.case_id} · note par règles`)
 		continue
@@ -73,12 +81,12 @@ for (const d of aExaminer) {
 	let consigne = prompt
 	let bilan = ""
 	for (let tour = 1; tour <= TOURS; tour++) {
-		const note = await agent(consigne, { as: "analyse", schema: NOTE, settle: true })
+		const note = await consulter(d.case_id, consigne, { as: "analyse", schema: NOTE, settle: true })
 		const issue = await cellule("note-ia", d.case_id, JSON.stringify(note), "--tour", String(tour))
 		let remarques = issue.errors
 		if (issue.status === "OK") {
 			const juge = await cellule("prompt-juge", d.case_id, String(issue.note_pk))
-			const avis = await agent(juge.prompt, { as: "juge", schema: AVIS, settle: true })
+			const avis = await consulter(d.case_id, juge.prompt, { as: "juge", schema: AVIS, settle: true })
 			const j = await cellule("jugement", String(issue.note_pk), JSON.stringify(avis), "--tour", String(tour))
 			if (!j.ok) {
 				bilan = `tour ${tour} · note validée par l'app · ${j.message}`
@@ -100,6 +108,10 @@ for (const d of aExaminer) {
 	notes.push(`${d.case_id} · ${bilan}`)
 }
 
+if (args.pilotage) {
+    await cellule("bilan")
+    return { status: "done", report: [...notes, "Décisions et pièces à traiter dans Dossiers."] }
+}
 phase("06 Circuit de validation")
 const decisions = []
 for (const d of aExaminer) {
