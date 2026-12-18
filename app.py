@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import signal
 import sys
 import threading
 import webbrowser
@@ -37,7 +38,13 @@ def main(argv=None):
                    help="Base SQLite de démonstration")
     p.add_argument("--data", default=str(RACINE / "donnees"), help="Dossier des données fictives")
     p.add_argument("--no-browser", action="store_true", help="Ne pas ouvrir le navigateur")
+    p.add_argument("--pilotage", action="store_true", help="Bureau local supervisé, dans une copie-demo")
     args = p.parse_args(argv)
+    if args.pilotage and (args.public or args.host not in (None, "127.0.0.1") or os.name != "posix"
+                          or Path(args.db).resolve() != RACINE / "var" / "cellule-demo.sqlite"
+                          or Path(args.data).resolve() != RACINE / "donnees"
+                          or (RACINE / "evaluation").exists() or (RACINE / "tests").exists()):
+        p.error("--pilotage requiert une copie-demo locale sur macOS/Linux avec base et données par défaut.")
 
     if sys.version_info < (3, 9):
         sys.exit("Python 3.9 ou plus est nécessaire.")
@@ -48,6 +55,13 @@ def main(argv=None):
     else:
         hote = args.host or "127.0.0.1"
         source = Application(args.db, args.data)
+    if args.pilotage:
+        from cellule.pilotage import Pilote
+        source.pilote = Pilote(source)
+        def interruption(*_):
+            raise KeyboardInterrupt
+        for sig in (signal.SIGTERM, signal.SIGHUP):
+            signal.signal(sig, interruption)
     serveur = creer_serveur(source, hote, args.port)
     url = f"http://{'127.0.0.1' if hote in ('0.0.0.0', '') else hote}:{args.port}"
     print(f"Cellule d'agents métiers prête : {url}", flush=True)
@@ -63,6 +77,8 @@ def main(argv=None):
     except KeyboardInterrupt:
         print("\nArrêt demandé.")
     finally:
+        if args.pilotage:
+            source.pilote.fermer()
         serveur.server_close()
 
 

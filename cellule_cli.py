@@ -174,6 +174,8 @@ def cmd_note_ia(c, a):
     prep = c.preparer_note_pi(a.case_id)
     meta = {"mode": "WORKFLOWS", "tour": a.tour, "via": "run workflows controle-factures (session harness)", "model": a.modele or "modèle du rôle analyse",
             "launches": 1, "duration_s": "non disponible", "tokens": "non disponible", "cost": "non disponible"}
+    if os.environ.get("CELLULE_PILOTE") == "1":
+        meta.update(via="workflows · Pi supervisé", cost=0)
     c.enregistrer_note_pi(prep["note_pk"], {"status": statut, "note": note, "errors": erreurs, "meta": meta})
     return {"ok": True, "status": statut, "errors": erreurs, "note_pk": prep["note_pk"]}
 
@@ -274,7 +276,8 @@ def main(argv=None) -> int:
             sortie = fonction(None, a)
         else:
             Path(a.db).parent.mkdir(parents=True, exist_ok=True)
-            c = Cellule(a.db, a.data, f"{a.source} {a.commande}")
+            prefixe = "local-" if os.environ.get("CELLULE_PILOTE") == "1" and a.commande in ("note-ia", "jugement") else ""
+            c = Cellule(a.db, a.data, f"{a.source} {prefixe}{a.commande}")
             try:
                 sortie = fonction(c, a)
             finally:

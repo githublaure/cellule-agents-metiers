@@ -78,6 +78,7 @@ async function action(bouton, fn) {
 async function rafraichir() {
   try {
     const r = await api("/api/etat");
+    if (!S.pi && r.pi.pilotage) S.vue = "bureau";
     S.etat = r.etat; S.pi = r.pi;
     if (S.dossier && S.vue === "dossiers") {
       const d = await api(`/api/dossiers/${encodeURIComponent(S.dossier)}`).catch(() => null);
@@ -96,7 +97,11 @@ function rendre() {
   rendreMode(); rendreKpis();
   document.querySelectorAll(".onglets button").forEach((b) => b.classList.toggle("actif", b.dataset.vue === S.vue));
   for (const v of ["cellule", "bureau", "dossiers", "journal"]) $(`#vue-${v}`).hidden = v !== S.vue;
-  if (S.vue === "bureau") Bureau.montrer($("#vue-bureau"), S.etat); else Bureau.cacher();
+  if (S.vue === "bureau") {
+    Bureau.montrer($("#vue-bureau"), S.etat).then(() => {
+      if (S.pi.pilotage && S.vue === "bureau") Pilotage.montrer();
+    });
+  } else { Pilotage.cacher(); Bureau.cacher(); }
   if (S.vue === "cellule") rendreCellule();
   if (S.vue === "dossiers") rendreDossiers();
   if (S.vue === "journal") rendreJournal();
@@ -116,6 +121,12 @@ function textePi() {
 
 function rendreMode() {
   const mode = S.pi.mode;
+  if (S.pi.pilotage) {
+    document.querySelectorAll('[data-action="charger"],[data-action="controler"]').forEach(b => b.hidden = true);
+    $("#mode").textContent = "Pilotage local · Pi et Qwen3 · décisions humaines";
+    $("#pi-panneau").hidden = true;
+    return;
+  }
   if (S.pi.public) {
     $("#mode").innerHTML = `<div class="etat-pi">Version en ligne · explications produites par des règles · mode Pi désactivé · votre démo n’est visible que par vous</div>`;
     $("#pi-panneau").hidden = true;

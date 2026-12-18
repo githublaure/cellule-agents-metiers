@@ -26,7 +26,7 @@ from .workflow import ActionRefusee, Cellule
 
 WEB = Path(__file__).resolve().parent.parent / "web"
 FICHIERS_WEB = {"/": "index.html", "/index.html": "index.html", "/app.css": "app.css", "/app.js": "app.js",
-                "/bureau.js": "bureau.js", "/schema.png": "schema-corpo-achats-finance.png"}
+                "/pilotage.js": "pilotage.js", "/bureau.js": "bureau.js", "/schema.png": "schema-corpo-achats-finance.png"}
 IMAGE_BUREAU = re.compile(r"/bureau/([a-z0-9\-]+\.(?:png|json))")
 MODES = {"DETERMINISTE", "PI"}
 
@@ -39,6 +39,7 @@ class Application:
         self.db_path = Path(db_path)
         self.data_dir = Path(data_dir)
         self.public = bool(public)
+        self.pilote = None
         self._verrou_pi = threading.Lock()
         with self.cellule() as c:
             c.nettoyer_appels_pi_orphelins()
@@ -53,6 +54,7 @@ class Application:
     def etat_pi(self, c) -> dict:
         return {
             "public": self.public,
+            "pilotage": self.pilote is not None,
             "mode": "DETERMINISTE" if self.public else c.db.lire_meta("mode", "DETERMINISTE"),
             "config": self.config_pi(c),
             "detection": c.db.lire_meta("pi_detection"),
@@ -164,6 +166,11 @@ class _Ouverte:
 def creer_serveur(source, hote="127.0.0.1", port=8765) -> ThreadingHTTPServer:
     """`source` : une Application (poste local) ou des Sessions (version en ligne, une démo par visiteur)."""
 
+    pilote = source.pilote if isinstance(source, Application) and not source.public and hote == "127.0.0.1" else None
+    if isinstance(source, Application) and source.pilote and pilote is None:
+        raise ValueError("Pilotage réservé au poste local")
+    mutations = threading.Lock()
+
     class Handler(BaseHTTPRequestHandler):
         server_version = "CelluleAgentsMetiers/0.1"
         _cookie = None
@@ -183,7 +190,7 @@ def creer_serveur(source, hote="127.0.0.1", port=8765) -> ThreadingHTTPServer:
                 self.send_header("Referrer-Policy", "no-referrer")
 
         def log_message(self, fmt, *args):  # journal console sobre
-            if not self.path.startswith("/api/etat"):
+            if not self.path.startswith(("/api/etat", "/api/bureau?", "/api/pilotage")):
                 super().log_message(fmt, *args)
 
         # ── réponses ──
@@ -244,6 +251,8 @@ def creer_serveur(source, hote="127.0.0.1", port=8765) -> ThreadingHTTPServer:
             url = urlparse(self.path)
             chemin, qs = url.path, parse_qs(url.query)
             app = self._app()
+            if chemin == "/api/pilotage" and pilote:
+                return self._json(200, pilote.vue())
             if chemin in FICHIERS_WEB:
                 return self._fichier(FICHIERS_WEB[chemin])
             m = IMAGE_BUREAU.fullmatch(chemin)
@@ -290,10 +299,39 @@ def creer_serveur(source, hote="127.0.0.1", port=8765) -> ThreadingHTTPServer:
 
         # ── POST ──
         def do_POST(self):
+            if not pilote:
+                return self._post()
+            attendu = f"127.0.0.1:{self.server.server_port}"
+            if (self.headers.get("Host") != attendu or self.headers.get("Origin") != "http://" + attendu
+                    or self.headers.get_content_type() != "application/json"):
+                return self._json(403, {"ok": False, "message": "Origine locale requise"})
+            self.connection.settimeout(4)
+            try:
+                if not 0 <= int(self.headers.get("Content-Length", 0)) <= 65536:
+                    raise ValueError()
+                corps = self._corps()
+            except (ValueError, ActionRefusee, OSError):
+                return self._json(400, {"ok": False, "message": "Corps invalide"})
+            route = unquote(urlparse(self.path).path)
+            if route == "/api/pilotage":
+                action = corps.get("action")
+                if action != "demarrer":
+                    return self._executer(lambda: pilote.commande(action))
+                with mutations:
+                    return self._executer(lambda: pilote.commande(action))
+            if route.startswith("/api/pi/") or route == "/api/mode" or (
+                    route.endswith("/expliquer") and str(corps.get("mode")).upper() == "PI"):
+                return self._json(403, {"ok": False, "message": "Seul le lancement local supervisé est actif."})
+            with mutations:
+                if pilote.vue()["actif"]:
+                    return self._json(409, {"ok": False, "message": "Traitement en cours. Consultez Le bureau."})
+                return self._post(corps)
+
+        def _post(self, donnees=None):
             chemin = unquote(urlparse(self.path).path)
             app = self._app()
             try:
-                corps = self._corps()
+                corps = self._corps() if donnees is None else donnees
             except ActionRefusee as exc:
                 return self._json(400, {"ok": False, "message": str(exc)})
 

@@ -10,6 +10,28 @@ Petite application locale qui contrôle six factures fournisseurs **fictives** (
 | IA | Aucune en mode démonstration. Pi en option, sur demande explicite |
 | Données | Entièrement fictives. Aucune donnée ni procédure Oventi |
 
+## Piloter un lot local depuis le bureau animé
+
+Sur macOS ou Linux avec Python 3.9+, Node, Pi, workflows et Ollama déjà installés, vérifier que `ollama list` contient `qwen3:8b`. Depuis le dépôt, choisir un dossier neuf.
+
+```bash
+python3 cellule_cli.py copie-demo ../test-pilotage-01
+cd ../test-pilotage-01
+workflows check controle-factures
+python3 app.py --pilotage --port 8769
+```
+
+Ouvrir http://127.0.0.1:8769 sur la même machine. Dans **Le bureau**, choisir **Démarrer les agents**. Le bouton charge les six dossiers fictifs et lance les contrôles. Après l’analyse, passer dans **Dossiers** pour les décisions humaines et les pièces de F005. Un avis favorable du juge ne vaut jamais autorisation de paiement. Vérifier les notes et les avis absents avant toute décision.
+
+- **Suspendre le traitement** attend la fin de l’opération en cours. **Reprendre le traitement** poursuit le même lot. **Pause animation** ne touche qu’à la visualisation.
+- **Arrêt d’urgence** interrompt le lot et éteint son serveur IA privé. Les écritures déjà validées restent consultables. Un arrêt est définitif pour cette exécution. Exporter le lot avant une éventuelle réinitialisation ou créer une nouvelle copie.
+- **Éteindre le serveur IA dédié** coupe aussi le lot s’il est actif. Après une analyse complète, le serveur privé se ferme automatiquement au bout de deux minutes. Le modèle a une durée de maintien en mémoire de deux minutes après usage.
+- Fermer l’onglet ne coupe pas le serveur web. Utiliser Ctrl+C dans le terminal qui affiche le port 8769. Les autres instances et les anciens essais lancés au terminal restent indépendants.
+
+Le plafond est de 120 s par appel Pi et de 600 s pour la phase automatique, pauses incluses. Deux essais par rôle et par dossier, 12 requêtes au modèle maximum. Deux résultats JSON identiques pour un même rôle et dossier interrompent le lot. Un seul lot par instance. L’historique des actions est dans `var/pilotage.jsonl`, la sortie du processus dans `var/workflows.log`. La mémoire affichée correspond au dernier relevé du modèle sur le serveur privé.
+
+Ce mode est limité à une copie locale sans tests ni évaluation. Le script workflows délègue ses étapes par un canal local temporaire au superviseur Python. Celui-ci utilise Pi en mode JSON avec une configuration temporaire, sans outils ni extensions, et impose le schéma de réponse via une passerelle à usage unique vers Ollama. Aucune clé distante, aucun téléchargement automatique de modèle. Ce dispositif limite les appels du bureau et ne constitue pas un pare-feu système. Les commandes manuelles avec `--ia` décrites plus bas utilisent les sessions harness habituelles et ne bénéficient pas de ces limites.
+
 ## 1. Lancer l’application
 
 | Système | Commande, depuis le dossier `cellule-agents-metiers` |
@@ -263,3 +285,4 @@ Pour les 3 écarts : de 6 appels si tout passe du premier coup à 12 si tout est
 **Remise à zéro** entre deux démos : le bouton de la page, ou supprimer `var/cellule-demo.sqlite`.
 
 **Testé ici** : `cellule_cli.py` et le script, exécutés par `tests/simuler_workflow.mjs` avec `sh` réel et un agent et des réponses simulés (`tests/test_run_workflows.py`). **Pas testé ici** : le vrai run dans workflows et harness, ni Pi, impossibles à installer sur ce poste. Faire l’étape 8 puis un run sans `--ia` avant la démo.
+

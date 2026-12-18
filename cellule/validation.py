@@ -267,5 +267,5 @@ def valider_note(note, result: dict) -> list[str]:
     if "draft_request" in note and (not isinstance(note["draft_request"], str) or len(note["draft_request"]) > 1000):
         e.append("draft_request : texte de 1000 caractères au plus")
     if not e:
-        e += verifier_chiffres([note["explanation"], note["proposed_next_action"], note.get("draft_request", "")], result)
+        e += verifier_chiffres([note["explanation"], note["proposed_next_action"], note.get("draft_request", ""), *lim], result)
     return e

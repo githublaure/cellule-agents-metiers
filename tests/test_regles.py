@@ -162,6 +162,12 @@ class ReglesParticulieres(unittest.TestCase):
 
 
 class NotesParRegles(unittest.TestCase):
+    def test_limites_hors_dossier(self):
+        r = controle("F003").result
+        n = expliquer_par_regles(r)
+        n["limitations"] = ["20000 centimes = 200,00 €"]
+        self.assertTrue(any("montant" in e for e in valider_note(n, r)))
+
     def test_notes_valides_pour_les_six(self):
         for fid in IDS:
             with self.subTest(fid=fid):
